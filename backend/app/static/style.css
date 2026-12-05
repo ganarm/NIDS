@@ -20,11 +20,112 @@ body {
   min-width: 320px;
   min-height: 100vh;
   margin: 0;
+  font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif;
   color: var(--text);
   background:
-    radial-gradient(ellipse at 50% -35%, rgba(76, 116, 188, .18), transparent 60%),
-    var(--background);
+    radial-gradient(ellipse at 12% 0%, rgba(99, 102, 241, .16), transparent 28%),
+    radial-gradient(ellipse at 88% 18%, rgba(16, 185, 129, .07), transparent 24%),
+    #0B1120;
+  transition: background-color .3s ease, color .3s ease;
 }
+
+body.light-mode {
+  color: #0f172a;
+  background:
+    radial-gradient(ellipse at 12% 0%, rgba(99, 102, 241, .10), transparent 28%),
+    radial-gradient(ellipse at 88% 18%, rgba(16, 185, 129, .08), transparent 24%),
+    #F8FAFC;
+}
+
+.glass-panel,
+.bg-slate-900,
+.bg-slate-950,
+.bg-slate-900\/80,
+.bg-slate-950\/70,
+.bg-slate-950\/90 {
+  transition: background-color .3s ease, border-color .3s ease, box-shadow .3s ease, transform .3s ease;
+}
+
+.dark .glass-panel,
+.dark .bg-slate-900 {
+  background: rgba(15, 23, 42, .72) !important;
+  border-color: rgba(51, 65, 85, .72) !important;
+  box-shadow: 0 18px 50px rgba(2, 6, 23, .22);
+  backdrop-filter: blur(18px);
+}
+
+body.light-mode aside,
+body.light-mode header,
+body.light-mode .bg-slate-950,
+body.light-mode .bg-slate-950\/70,
+body.light-mode .bg-slate-950\/90,
+body.light-mode .bg-slate-900,
+body.light-mode .bg-slate-900\/80,
+body.light-mode .bg-slate-900\/70 {
+  background-color: rgba(255, 255, 255, .78) !important;
+  border-color: rgba(226, 232, 240, .92) !important;
+  box-shadow: 0 12px 32px rgba(15, 23, 42, .05);
+  backdrop-filter: blur(18px);
+}
+
+body.light-mode .text-white { color: #0f172a !important; }
+body.light-mode .text-slate-100 { color: #1e293b !important; }
+body.light-mode .text-slate-200 { color: #334155 !important; }
+body.light-mode .text-slate-300 { color: #475569 !important; }
+body.light-mode .text-slate-400,
+body.light-mode .text-slate-500 { color: #64748b !important; }
+body.light-mode .border-slate-800,
+body.light-mode .border-slate-700,
+body.light-mode .divide-slate-800 > :not([hidden]) ~ :not([hidden]) { border-color: #e2e8f0 !important; }
+
+.nav-button { border-radius: 12px; transition: all .25s ease !important; }
+.nav-button:hover { transform: translateX(3px); }
+.nav-button.active {
+  border-right-width: 0 !important;
+  background: rgba(99, 102, 241, .12) !important;
+  color: #818cf8 !important;
+  box-shadow: inset 3px 0 0 #818cf8;
+}
+
+#dashboard-view article,
+#metrics-view article,
+#dataset-view article,
+#overview-view article,
+#overview-view pre,
+#overview-view code {
+  border-radius: 16px;
+  transition: transform .3s ease, box-shadow .3s ease, border-color .3s ease;
+}
+
+#dashboard-view article:hover,
+#metrics-view article:hover,
+#dataset-view article:hover,
+#overview-view article:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 18px 42px rgba(2, 6, 23, .12);
+}
+
+#drop-zone,
+.drop-zone {
+  border-radius: 18px !important;
+  transition: all .3s ease !important;
+}
+
+#drop-zone:hover,
+#drop-zone.drop-active,
+.drop-active {
+  border-color: #818cf8 !important;
+  background: rgba(99, 102, 241, .08) !important;
+  box-shadow: 0 12px 34px rgba(99, 102, 241, .12);
+}
+
+button, a, article, .nav-button { transition: all .3s ease; }
+pre { font-family: "DM Mono", "Cascadia Code", monospace; }
+
+body.light-mode table th,
+body.light-mode table td { color: #475569; }
+body.light-mode input,
+body.light-mode pre { background: rgba(248, 250, 252, .92) !important; }
 
 button, input { font: inherit; }
 
