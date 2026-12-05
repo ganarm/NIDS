@@ -1,0 +1,11 @@
+venv/
+__pycache__/
+.env
+
+# Training data and generated runtime artifacts
+MachineLearningCVE/
+ml/data/raw/
+ml/data/processed/
+ml/artifacts/
+mlruns/
+mlflow.db
