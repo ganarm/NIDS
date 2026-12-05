@@ -14,6 +14,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 DEFAULT_MODEL_PATH = (
     PROJECT_ROOT / "ml" / "artifacts" / "models" / "best_multiclass_model.pkl"
 )
+DEFAULT_RANDOM_FOREST_PATH = (
+    PROJECT_ROOT / "ml" / "artifacts" / "models" / "random_forest_model.pkl"
+)
 DEFAULT_LABEL_MAPPING_PATH = (
     PROJECT_ROOT / "ml" / "artifacts" / "models" / "label_encoder_mapping.json"
 )
@@ -93,6 +96,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
     app = Flask(__name__)
     app.config.from_mapping(
         MODEL_PATH=str(DEFAULT_MODEL_PATH),
+        RANDOM_FOREST_MODEL_PATH=str(DEFAULT_RANDOM_FOREST_PATH),
         LABEL_MAPPING_PATH=str(DEFAULT_LABEL_MAPPING_PATH),
         MAX_CONTENT_LENGTH=256 * 1024 * 1024,
     )
@@ -101,6 +105,10 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
     app.extensions["nids_model_state"] = _load_model_state(
         Path(app.config["MODEL_PATH"]),
+        Path(app.config["LABEL_MAPPING_PATH"]),
+    )
+    app.extensions["nids_random_forest_state"] = _load_model_state(
+        Path(app.config["RANDOM_FOREST_MODEL_PATH"]),
         Path(app.config["LABEL_MAPPING_PATH"]),
     )
     if app.extensions["nids_model_state"] is None:
@@ -163,9 +171,20 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
     @app.post("/api/v1/analyze")
     def analyze() -> Any:
-        state = current_app.extensions["nids_model_state"]
+        model_type = request.form.get("model_type", "xgboost").strip().lower()
+        model_keys = {
+            "xgboost": ("nids_model_state", "XGBoost"),
+            "random_forest": ("nids_random_forest_state", "Random Forest"),
+        }
+        if model_type not in model_keys:
+            return jsonify({
+                "error": "Invalid model_type. Use 'xgboost' or 'random_forest'."
+            }), 400
+
+        state_key, model_name = model_keys[model_type]
+        state = current_app.extensions[state_key]
         if state is None:
-            return jsonify({"error": "The NIDS model is not loaded."}), 503
+            return jsonify({"error": f"The {model_name} model is not loaded."}), 503
 
         uploaded_file = request.files.get("file")
         if uploaded_file is None:
@@ -309,6 +328,14 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
                 "row_count": total_rows,
                 "counts": ordered_counts,
                 "top_suspicious_flows": top_flows[:5],
+                "model_name": model_name,
+                "logs": [
+                    "Initialized inference engine.",
+                    f"Parsed CSV successfully. Found {total_rows:,} rows.",
+                    "Validated 77 features and handled missing values.",
+                    f"Applied {model_name} predictions.",
+                    "Calculated threat scores and top 5 suspicious flows.",
+                ],
             }
         )
 

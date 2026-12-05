@@ -49,6 +49,9 @@ LEAKAGE_COLUMNS = (
     "Fwd Header Length.1",
 )
 MODEL_PATH = PROJECT_ROOT / "ml" / "artifacts" / "models" / "best_multiclass_model.pkl"
+RANDOM_FOREST_MODEL_PATH = (
+    PROJECT_ROOT / "ml" / "artifacts" / "models" / "random_forest_model.pkl"
+)
 LABEL_MAPPING_PATH = (
     PROJECT_ROOT / "ml" / "artifacts" / "models" / "label_encoder_mapping.json"
 )
@@ -496,6 +499,10 @@ def main() -> None:
                 class_labels=np.arange(len(class_names)),
             )
             mlflow.log_metrics(metrics)
+
+            if run_name == "E02_RandomForest":
+                RANDOM_FOREST_MODEL_PATH.parent.mkdir(parents=True, exist_ok=True)
+                joblib.dump(model, RANDOM_FOREST_MODEL_PATH)
 
             model_score = (metrics["f1_macro"], metrics["accuracy"])
             if best_model_score is None or model_score > best_model_score:
