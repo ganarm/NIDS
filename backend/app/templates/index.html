@@ -28,7 +28,7 @@
 </head>
 <body class="min-h-screen bg-[#0B1120] text-slate-100 antialiased transition-colors duration-300 dark:bg-[#0B1120] dark:text-slate-100">
   <div class="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
-    <aside class="border-b border-slate-800/70 bg-slate-950/70 backdrop-blur-xl lg:min-h-screen lg:border-b-0 lg:border-r">
+    <aside class="flex flex-col border-b border-slate-800/70 bg-slate-950/70 backdrop-blur-xl lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
       <div class="flex h-16 items-center border-b border-slate-800 px-5">
         <div class="flex h-9 w-9 items-center justify-center rounded-md border border-emerald-400/40 bg-emerald-400/10 text-emerald-400">
           <i data-lucide="shield-check" class="h-5 w-5"></i>
@@ -39,7 +39,7 @@
         </div>
       </div>
 
-      <nav class="flex gap-1 overflow-x-auto p-2 lg:block lg:space-y-1 lg:p-3" aria-label="SOC views">
+      <nav class="flex min-h-0 gap-1 overflow-x-auto p-2 lg:flex-1 lg:flex-col lg:space-y-1 lg:overflow-y-auto lg:p-3" aria-label="SOC views">
         <button class="nav-button active flex min-w-[150px] items-center gap-3 border-r-2 border-transparent px-3 py-3 text-left text-sm text-slate-400 transition hover:bg-slate-900 hover:text-slate-200" data-view="dashboard">
           <i data-lucide="layout-dashboard" class="h-4 w-4"></i>
           Dashboard
@@ -58,7 +58,7 @@
         </button>
       </nav>
 
-      <div class="hidden border-t border-slate-800 p-4 lg:absolute lg:bottom-0 lg:left-0 lg:block lg:w-[239px]">
+      <div class="hidden shrink-0 border-t border-slate-800 p-4 lg:block">
         <div class="flex items-center gap-2 text-xs text-slate-500">
           <span class="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
           API connection healthy
