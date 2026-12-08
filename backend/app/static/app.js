@@ -276,21 +276,29 @@
     const body = $("#preview-body");
     body.replaceChildren();
     const terms = query.toLowerCase().trim();
-    const visibleRows = rows.filter((row) => !terms || Object.values(row).some((value) => String(value).toLowerCase().includes(terms)));
-    visibleRows.forEach((row) => {
+    const visibleRows = rows
+      .map((row, index) => ({ row, index }))
+      .filter(({ row, index }) => !terms || [index + 1, ...Object.values(row)].some((value) => String(value).toLowerCase().includes(terms)));
+    visibleRows.forEach(({ row, index }) => {
       const tr = node("tr");
+      tr.append(node("td", "preview-row-number", `Example ${String(index + 1).padStart(2, "0")}`));
       ["Destination Port", "Flow Duration", "Fwd Packet Length Mean", "Flow Bytes/s"].forEach((name) => {
         tr.append(node("td", "", row[name] ?? "N/A"));
       });
       const labelCell = node("td");
-      labelCell.append(node("span", "table-label", row.Label ?? "N/A"));
+      const label = String(row.Label ?? "N/A");
+      labelCell.append(node("span", `table-label ${label === "BENIGN" ? "benign" : "attack"}`, label));
       tr.append(labelCell);
       body.append(tr);
     });
+    $("#preview-result-count").textContent = `Showing ${visibleRows.length} of ${rows.length} examples`;
+    $("#sample-search-clear").disabled = !terms;
     if (!visibleRows.length) {
       const tr = node("tr");
-      const cell = node("td", "", "No matching rows in this five-row preview.");
-      cell.colSpan = 5;
+      const cell = node("td", "preview-empty", terms
+        ? "No examples match that search. Try a port, label, or measurement value."
+        : "No preview rows are available.");
+      cell.colSpan = 6;
       tr.append(cell);
       body.append(tr);
     }
@@ -298,6 +306,121 @@
 
   $("#sample-search")?.addEventListener("input", (event) => {
     if (datasetStatsCache) renderSampleRows(datasetStatsCache.first_rows || [], event.target.value);
+  });
+  $("#sample-search-clear")?.addEventListener("click", () => {
+    $("#sample-search").value = "";
+    $("#sample-search").focus();
+    if (datasetStatsCache) renderSampleRows(datasetStatsCache.first_rows || []);
+  });
+
+  const datasetClassColors = ["#6366f1","#10b981","#ef4444","#06b6d4","#f59e0b","#ec4899","#8b5cf6","#14b8a6","#f97316","#64748b","#22d3ee","#a855f7","#84cc16","#fb7185","#38bdf8"];
+  let distributionFilter = "all";
+  const datasetCountLabelsPlugin = {
+    id: "datasetCountLabels",
+    afterDatasetsDraw(chart) {
+      const { ctx, chartArea } = chart;
+      const bars = chart.getDatasetMeta(0).data;
+      const values = chart.data.datasets[0].data;
+      const palette = chartPalette();
+      ctx.save();
+      ctx.font = "700 10px 'Plus Jakarta Sans', sans-serif";
+      ctx.fillStyle = palette.text;
+      bars.forEach((bar, index) => {
+        const label = Number(values[index]).toLocaleString();
+        const width = ctx.measureText(label).width;
+        const atEdge = bar.x + width + 12 > chartArea.right;
+        ctx.textAlign = atEdge ? "right" : "left";
+        ctx.textBaseline = "middle";
+        ctx.fillText(label, atEdge ? bar.x - 7 : bar.x + 8, bar.y);
+      });
+      ctx.restore();
+    },
+  };
+
+  function renderDatasetDistribution(stats, filter = distributionFilter) {
+    distributionFilter = filter;
+    const allEntries = Object.entries(stats.class_distribution || {}).sort((a, b) => b[1] - a[1]);
+    const total = Number(stats.total_records);
+    const benignCount = Number(stats.class_distribution?.BENIGN || 0);
+    const attackCount = total - benignCount;
+    const attackEntries = allEntries.filter(([label]) => label !== "BENIGN");
+    const entries = filter === "attacks" ? attackEntries : allEntries;
+    const palette = chartPalette();
+
+    $("#distribution-chart").setAttribute(
+      "aria-label",
+      `${filter === "attacks" ? "Attack-only" : "All-class"} horizontal bar chart with ${entries.length} labels from ${total.toLocaleString()} saved dataset rows; exact counts are printed beside each bar.`,
+    );
+    $("#distribution-totals").replaceChildren(
+      statPill("BENIGN flows", benignCount.toLocaleString()),
+      statPill("Attack flows", attackCount.toLocaleString()),
+    );
+    $("#all-class-count").textContent = `${allEntries.length} classes`;
+    $("#attack-class-count").textContent = `${attackEntries.length} classes`;
+    $("#distribution-caption").textContent = filter === "attacks"
+      ? `Showing ${attackEntries.length} attack labels only. The bar lengths use each label's real row count; the tooltip also shows its share of the full ${total.toLocaleString()}-row sample.`
+      : `All ${allEntries.length} traffic labels are included. BENIGN traffic is ${percent(benignCount, total)} of the sample, so switch to “Attack classes only” to compare the less common labels more easily.`;
+    $("#distribution-footnote").textContent = filter === "attacks"
+      ? `Attack-only view excludes ${benignCount.toLocaleString()} BENIGN flows to make attack classes easier to compare. Counts remain actual row counts; percentages in tooltips use all ${total.toLocaleString()} sample rows.`
+      : "All traffic view includes BENIGN traffic. The longest bar is the most common label; exact row counts are printed beside each bar.";
+    $$(".distribution-filter").forEach((button) => {
+      const selected = button.dataset.distributionFilter === filter;
+      button.classList.toggle("active", selected);
+      button.setAttribute("aria-pressed", String(selected));
+    });
+
+    if (distributionChart) distributionChart.destroy();
+    distributionChart = new Chart($("#distribution-chart"), {
+      type: "bar",
+      data: {
+        labels: entries.map(([label]) => label),
+        datasets: [{
+          data: entries.map(([, value]) => Number(value)),
+          backgroundColor: entries.map(([label], index) => label === "BENIGN" ? "#6366f1" : datasetClassColors[(index + 1) % datasetClassColors.length]),
+          borderRadius: 6,
+          borderSkipped: false,
+          barThickness: 18,
+          maxBarThickness: 22,
+        }],
+      },
+      plugins: [datasetCountLabelsPlugin],
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        animation: { duration: 450 },
+        layout: { padding: { right: 56 } },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            callbacks: {
+              label: (context) => {
+                const count = Number(context.raw);
+                return `${count.toLocaleString()} rows · ${percent(count, total)} of all traffic`;
+              },
+            },
+          },
+        },
+        scales: {
+          x: {
+            beginAtZero: true,
+            ticks: { color: palette.text, maxTicksLimit: 6, callback: (value) => Number(value).toLocaleString() },
+            grid: { color: palette.grid },
+            title: { display: true, text: "Number of flow records", color: palette.text, font: { family: "Plus Jakarta Sans", size: 11, weight: "600" } },
+          },
+          y: {
+            ticks: { color: palette.text, autoSkip: false, font: { family: "Plus Jakarta Sans", size: 11 } },
+            grid: { display: false },
+          },
+        },
+      },
+    });
+  }
+
+  $$(".distribution-filter").forEach((button) => {
+    button.addEventListener("click", () => {
+      if (datasetStatsCache) renderDatasetDistribution(datasetStatsCache, button.dataset.distributionFilter);
+    });
   });
 
   async function loadDatasetExplorer() {
@@ -309,16 +432,7 @@
       $("#dataset-classes").textContent = Number(stats.class_count).toLocaleString();
       $("#dataset-updated").textContent = `${Number(stats.full_dataset_records).toLocaleString()} original rows`;
 
-      const entries = Object.entries(stats.class_distribution || {}).sort((a, b) => b[1] - a[1]);
-      const palette = chartPalette();
-      const ctx = $("#distribution-chart");
-      if (distributionChart) distributionChart.destroy();
-      distributionChart = new Chart(ctx, {
-        type: "doughnut",
-        data: { labels: entries.map(([label]) => label), datasets: [{ data: entries.map(([, value]) => value), backgroundColor: ["#6366f1","#10b981","#ef4444","#06b6d4","#f59e0b","#ec4899","#8b5cf6","#14b8a6","#f97316","#64748b","#22d3ee","#a855f7","#84cc16","#fb7185","#38bdf8"], borderColor: palette.border, borderWidth: 3 }] },
-        options: { responsive:true, maintainAspectRatio:false, cutout:"58%", plugins:{legend:{position:"bottom",labels:{color:palette.legend,boxWidth:9,padding:9,font:{family:"Plus Jakarta Sans",size:10}}}} }
-      });
-
+      renderDatasetDistribution(stats);
       renderSampleRows(stats.first_rows || [], $("#sample-search")?.value || "");
       datasetLoaded = true;
     } catch (error) {
@@ -329,6 +443,8 @@
   const learningDialog = $("#learning-dialog");
   const learningContent = $("#learning-content");
   const lessonTitles = {
+    challenge: ["Platform Overview · The Challenge", "Why network traffic needs careful inspection"],
+    models: ["System Architecture · Model Engines", "Two models examine the same kind of traffic"],
     "raw-csv": ["Architecture · Step 1", "What is inside a network CSV?"],
     preprocessing: ["Architecture · Step 2", "Clean and prepare the measurements"],
     xgboost: ["Architecture · Step 3", "How the XGBoost engine learns"],
@@ -375,23 +491,48 @@
       "BENIGN flows are much more common than several attack types. Accuracy is dominated by common rows, while Macro F1 gives rare classes the same importance as common ones.",
       "amber",
     ));
-    if (modelName === "XGBoost") {
-      const rareClasses = (modelInfo.class_wise_metrics || [])
+    const rareClasses = (modelInfo.class_wise_metrics || [])
         .filter((item) => item.Model === modelName)
         .filter((item) => Number(item.Support) <= 25)
         .sort((a, b) => Number(a.Support) - Number(b.Support));
-      if (rareClasses.length) {
-        container.append(section("Rare classes in the saved XGBoost test report", "These are the actual test-row supports from the checked-in class-wise report:"));
-        container.append(list(rareClasses.map((item) => ({
-          name: item.Class,
-          reason: `${Number(item.Support).toLocaleString()} test examples; F1 ${(Number(item["F1-score"]) * 100).toFixed(1)}%.${Number(item.Support) === 0 ? " No true examples of this class were present in the test split." : ""}`,
-        }))));
-        container.append(callout("Read zero support carefully", "A test class with zero true examples cannot measure how well the model detects that class. A zero score for that class is not evidence that the model missed a test example.", "amber"));
-      }
+    if (rareClasses.length) {
+      container.append(section(`Rare classes in the saved ${modelName} test report`, "These are actual test-row supports in the checked-in class-wise report:"));
+      container.append(list(rareClasses.map((item) => ({
+        name: item.Class,
+        reason: `${Number(item.Support).toLocaleString()} test examples; F1 ${(Number(item["F1-score"]) * 100).toFixed(1)}%.${Number(item.Support) === 0 ? " No true examples of this class were present in the test split." : ""}`,
+      }))));
+      container.append(callout("Read zero support carefully", "A test class with zero true examples cannot measure how well the model detects that class. A zero score for that class is not evidence that the model missed a test example.", "amber"));
     }
   }
 
   async function renderLesson(key, content) {
+    if (key === "challenge") {
+      const [stats, modelInfo] = await Promise.all([getDatasetStats(), getModelInfo()]);
+      const benignCount = Number(stats.class_distribution?.BENIGN || 0);
+      content.append(
+        section("Networks create a huge stream of measurements", "A firewall often checks rules or known signatures. This project explores a different tool: machine-learning models look at numeric summaries of network flows and assign one of the dataset's known traffic labels."),
+        callout("A prediction is a clue, not proof", "The model chooses among 15 labels learned from CIC-IDS2017. It does not guarantee that an unfamiliar future attack will be recognized, and an analyst should validate important alerts.", "amber"),
+        section("Why the data balance matters", `The saved ${Number(stats.total_records).toLocaleString()}-row training sample contains ${benignCount.toLocaleString()} BENIGN flows (${percent(benignCount, Number(stats.total_records))}). Rare attack examples are much fewer, so this project compares both Random Forest and XGBoost using per-class results as well as overall accuracy.`),
+      );
+      ["Random Forest", "XGBoost"].forEach((name) => explainModelMetrics(content, modelInfo, name));
+      return;
+    }
+
+    if (key === "models") {
+      const modelInfo = await getModelInfo();
+      const classCount = new Set((modelInfo.class_wise_metrics || []).map((row) => row.Class)).size;
+      content.append(
+        section("The same prepared measurements go to either model", `This platform has two trained model pipelines. Both use the same ${classCount}-class label set and the same 77 numeric input features, but they learn patterns differently.`),
+        section("Random Forest · a committee of trees", "Many independent decision trees inspect the flow and vote on a label. The combined vote can be less sensitive to one tree's unusual decision."),
+        codeCard("Random Forest settings from the training pipeline", `rf_params = {\n    "n_estimators": 100,\n    "max_depth": None,\n    "max_features": "sqrt",\n    "class_weight": "balanced",\n    "random_state": 42,\n    "n_jobs": -1,\n}\nrandom_forest = RandomForestClassifier(**rf_params)`),
+        section("XGBoost · trees improve the ensemble in sequence", "XGBoost builds a sequence of small decision trees. Each new tree is trained to improve the ensemble's remaining errors; it is not the same voting process as Random Forest."),
+        codeCard("XGBoost settings from the training pipeline", `xgb_params = {\n    "n_estimators": 100,\n    "max_depth": 6,\n    "learning_rate": 0.1,\n    "subsample": 0.8,\n    "colsample_bytree": 0.8,\n    "objective": "multi:softprob",\n    "num_class": ${classCount},\n    "eval_metric": "mlogloss",\n    "tree_method": "hist",\n    "random_state": 42,\n    "n_jobs": -1,\n}\nxgboost = XGBClassifier(**xgb_params)`),
+        callout("Choose one model or compare two separate runs", "Normal inference uses the model you select; it does not combine the models into one ensemble. In Traffic Analysis, turn on “Compare both models” to send the same CSV through each saved pipeline separately. The comparison shows predicted label counts; it cannot measure accuracy without verified labels.", "emerald"),
+      );
+      ["Random Forest", "XGBoost"].forEach((name) => explainModelMetrics(content, modelInfo, name));
+      return;
+    }
+
     if (key === "raw-csv") {
       const stats = await getDatasetStats();
       content.append(
@@ -422,7 +563,7 @@
 
     if (key === "xgboost" || key === "xgboost-model") {
       const metrics = await getModelInfo();
-      const classCount = (metrics.class_wise_metrics || []).length;
+      const classCount = new Set((metrics.class_wise_metrics || []).map((row) => row.Class)).size;
       content.append(
         section("A careful tree-building sequence", "XGBoost combines decision trees. Later trees learn patterns that help correct earlier errors. Think of a relay where each runner uses what the previous runners learned—but the actual process is mathematical optimization, not people voting."),
         codeCard("Project XGBoost settings and balanced training", `xgb_params = {\n    "n_estimators": 100,\n    "max_depth": 6,\n    "learning_rate": 0.1,\n    "subsample": 0.8,\n    "colsample_bytree": 0.8,\n    "objective": "multi:softprob",\n    "num_class": class_count,\n    "eval_metric": "mlogloss",\n    "tree_method": "hist",\n    "random_state": 42,\n    "n_jobs": -1,\n}\n\nsample_weights = compute_sample_weight(class_weight="balanced", y=y_train)\nmodel.fit(x_train, y_train, classifier__sample_weight=sample_weights)`),
@@ -483,6 +624,7 @@
           "Both workflows transform the selected feature rows with the saved preprocessor before passing them to TreeExplainer.",
           "The summary plot averages absolute contributions across sampled rows and class outputs.",
         ]),
+        callout("This saved explanation is for XGBoost", "The current global plot and TreeExplainer workflow use the XGBoost classifier. Random Forest is available elsewhere in the dashboard for classification and class-level evaluation, but a Random Forest SHAP plot is not included here.", "indigo"),
         callout("Important: SHAP values are not probability percentages", "This TreeExplainer is initialized with the XGBoost classifier's default raw output. Contributions explain class output margins. A value is not a direct percentage-point change in attack probability.", "amber"),
       );
       const imageFigure = node("figure", "learning-image-figure");
@@ -590,6 +732,14 @@
 
   $$("[data-lesson]").forEach((button) => {
     button.addEventListener("click", () => openLesson(button.dataset.lesson));
+  });
+  $$("[data-card-lesson]").forEach((card) => {
+    card.addEventListener("click", () => openLesson(card.dataset.cardLesson));
+    card.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      openLesson(card.dataset.cardLesson);
+    });
   });
   $("#learning-close")?.addEventListener("click", () => learningDialog.close());
   document.addEventListener("keydown", (event) => {
