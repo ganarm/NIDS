@@ -113,8 +113,13 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
     )
     if app.extensions["nids_model_state"] is None:
         app.logger.warning(
-            "NIDS model is unavailable. Train the multiclass model and provide "
-            "both its model and label mapping artifacts."
+            "XGBoost model is unavailable. Train the multiclass model and provide "
+            "its model and label mapping artifacts."
+        )
+    if app.extensions["nids_random_forest_state"] is None:
+        app.logger.warning(
+            "Random Forest model is unavailable. Provide its model artifact and "
+            "the shared label mapping."
         )
 
     @app.get("/")
@@ -123,11 +128,17 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
 
     @app.get("/api/v1/health")
     def health() -> Any:
-        model_loaded = current_app.extensions["nids_model_state"] is not None
+        xgboost_loaded = current_app.extensions["nids_model_state"] is not None
+        random_forest_loaded = (
+            current_app.extensions["nids_random_forest_state"] is not None
+        )
+        all_loaded = xgboost_loaded and random_forest_loaded
         return jsonify(
             {
-                "status": "healthy" if model_loaded else "unavailable",
-                "model_loaded": model_loaded,
+                "status": "healthy" if all_loaded else "unavailable",
+                "model_loaded": xgboost_loaded,
+                "xgboost_loaded": xgboost_loaded,
+                "random_forest_loaded": random_forest_loaded,
             }
         )
 
@@ -157,6 +168,17 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         if not image_path.is_file():
             return jsonify({"error": "SHAP summary image is unavailable."}), 404
         return send_file(image_path, mimetype="image/png")
+
+    @app.get("/api/v1/dataset-stats")
+    def dataset_stats() -> Any:
+        stats_path = PROJECT_ROOT / "research" / "tables" / "dataset_stats.json"
+        try:
+            with stats_path.open(encoding="utf-8") as stats_file:
+                return jsonify(json.load(stats_file))
+        except FileNotFoundError:
+            return jsonify({"error": "Dataset statistics are unavailable."}), 404
+        except json.JSONDecodeError:
+            return jsonify({"error": "Dataset statistics contain invalid JSON."}), 500
 
     @app.get("/api/v1/dataset-info")
     def dataset_info() -> Any:

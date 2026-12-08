@@ -1,0 +1,61 @@
+{
+  "total_records": 500000,
+  "full_dataset_records": 2830743,
+  "total_features": 77,
+  "class_distribution": {
+    "BENIGN": 401502,
+    "Bot": 347,
+    "DDoS": 22614,
+    "DoS GoldenEye": 1818,
+    "DoS Hulk": 40815,
+    "DoS Slowhttptest": 971,
+    "DoS slowloris": 1024,
+    "FTP-Patator": 1402,
+    "Heartbleed": 2,
+    "Infiltration": 6,
+    "PortScan": 28072,
+    "SSH-Patator": 1042,
+    "Web Attack \ufffd Brute Force": 266,
+    "Web Attack \ufffd Sql Injection": 4,
+    "Web Attack \ufffd XSS": 115
+  },
+  "first_rows": [
+    {
+      "Destination Port": 49188,
+      "Flow Duration": 4,
+      "Fwd Packet Length Mean": 6,
+      "Flow Bytes/s": 3000000,
+      "Label": "BENIGN"
+    },
+    {
+      "Destination Port": 49188,
+      "Flow Duration": 1,
+      "Fwd Packet Length Mean": 6,
+      "Flow Bytes/s": 12000000,
+      "Label": "BENIGN"
+    },
+    {
+      "Destination Port": 49188,
+      "Flow Duration": 1,
+      "Fwd Packet Length Mean": 6,
+      "Flow Bytes/s": 12000000,
+      "Label": "BENIGN"
+    },
+    {
+      "Destination Port": 49188,
+      "Flow Duration": 1,
+      "Fwd Packet Length Mean": 6,
+      "Flow Bytes/s": 12000000,
+      "Label": "BENIGN"
+    },
+    {
+      "Destination Port": 49486,
+      "Flow Duration": 3,
+      "Fwd Packet Length Mean": 6,
+      "Flow Bytes/s": 4000000,
+      "Label": "BENIGN"
+    }
+  ],
+  "sample_random_state": 42,
+  "class_count": 15
+}

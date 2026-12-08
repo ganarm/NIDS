@@ -1,697 +1,140 @@
-﻿<!doctype html>
+<!doctype html>
 <html lang="en" class="dark">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#020617">
-  <title>NIDS SOC | Security Operations Center</title>
+  <title>NetSentry | Network Security Intelligence</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <script>
-    tailwind = window.tailwind || {};
-    tailwind.config = { darkMode: 'class' };
-  </script>
+  <script>tailwind = window.tailwind || {}; tailwind.config = { darkMode: 'class' };</script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
   <script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
   <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
-  <style>
-    body { font-family: "Plus Jakarta Sans", "Segoe UI", sans-serif; }
-    .nav-button.active { background: rgba(16,185,129,.12); color: #34d399; border-right: 2px solid #34d399; }
-    .view { display: none; }
-    .view.active { display: block; }
-    .drop-active { border-color: #22d3ee !important; background: rgba(34,211,238,.08) !important; }
-    .spinner { width: 18px; height: 18px; border: 2px solid rgba(255,255,255,.25); border-top-color: #22d3ee; border-radius: 50%; animation: spin .7s linear infinite; }
-    @keyframes spin { to { transform: rotate(360deg); } }
-  </style>
 </head>
-<body class="min-h-screen bg-[#0B1120] text-slate-100 antialiased transition-colors duration-300 dark:bg-[#0B1120] dark:text-slate-100">
-  <div class="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
-    <aside class="flex flex-col border-b border-slate-800/70 bg-slate-950/70 backdrop-blur-xl lg:sticky lg:top-0 lg:h-screen lg:border-b-0 lg:border-r">
-      <div class="flex h-16 items-center border-b border-slate-800 px-5">
-        <div class="flex h-9 w-9 items-center justify-center rounded-md border border-emerald-400/40 bg-emerald-400/10 text-emerald-400">
-          <i data-lucide="shield-check" class="h-5 w-5"></i>
+<body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
+  <div class="min-h-screen lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
+    <aside class="fixed inset-x-0 top-0 z-50 border-b border-slate-800/70 bg-slate-950/80 backdrop-blur-xl lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
+      <div class="flex h-20 items-center px-6">
+        <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-400/30 shadow-[0_0_24px_rgba(99,102,241,.18)]">
+          <i data-lucide="shield-check" class="h-6 w-6"></i>
         </div>
         <div class="ml-3">
-          <p class="text-sm font-bold tracking-wide text-white">NIDS SOC</p>
-          <p class="text-[10px] uppercase tracking-[0.18em] text-slate-500">Security Operations</p>
+          <p class="font-extrabold tracking-tight text-white">NetSentry</p>
+          <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-500">Network Intelligence</p>
         </div>
       </div>
 
-      <nav class="flex min-h-0 gap-1 overflow-x-auto p-2 lg:flex-1 lg:flex-col lg:space-y-1 lg:overflow-y-auto lg:p-3" aria-label="SOC views">
-        <button class="nav-button active flex min-w-[150px] items-center gap-3 border-r-2 border-transparent px-3 py-3 text-left text-sm text-slate-400 transition hover:bg-slate-900 hover:text-slate-200" data-view="dashboard">
-          <i data-lucide="layout-dashboard" class="h-4 w-4"></i>
-          Dashboard
-        </button>
-        <button class="nav-button flex min-w-[150px] items-center gap-3 border-r-2 border-transparent px-3 py-3 text-left text-sm text-slate-400 transition hover:bg-slate-900 hover:text-slate-200" data-view="metrics">
-          <i data-lucide="chart-no-axes-combined" class="h-4 w-4"></i>
-          Model Metrics
-        </button>
-        <button class="nav-button flex min-w-[150px] items-center gap-3 border-r-2 border-transparent px-3 py-3 text-left text-sm text-slate-400 transition hover:bg-slate-900 hover:text-slate-200" data-view="dataset">
-          <i data-lucide="database" class="h-4 w-4"></i>
-          Dataset Insights
-        </button>
-        <button class="nav-button flex min-w-[150px] items-center gap-3 border-r-2 border-transparent px-3 py-3 text-left text-sm text-slate-400 transition hover:bg-slate-900 hover:text-slate-200" data-view="overview">
-          <i data-lucide="book-open" class="h-4 w-4"></i>
-          Project Overview
-        </button>
+      <nav class="hidden min-h-0 flex-1 overflow-y-auto px-4 pb-4 lg:block" aria-label="Platform views">
+        <p class="mb-2 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-600">Workspace</p>
+        <button class="nav-button active" data-view="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
+        <button class="nav-button" data-view="dataset"><i data-lucide="database"></i><span>Dataset Explorer</span></button>
+        <button class="nav-button" data-view="traffic"><i data-lucide="radar"></i><span>Traffic Analysis</span></button>
+
+        <p class="mb-2 mt-7 px-3 text-[10px] font-bold uppercase tracking-[0.18em] text-slate-600">Machine Learning</p>
+        <button class="nav-button" data-view="laboratory"><i data-lucide="flask-conical"></i><span>Model Laboratory</span></button>
+        <button class="nav-button" data-view="explainability"><i data-lucide="brain-circuit"></i><span>Explainability</span></button>
       </nav>
 
-      <div class="hidden shrink-0 border-t border-slate-800 p-4 lg:block">
-        <div class="flex items-center gap-2 text-xs text-slate-500">
-          <span class="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]"></span>
-          API connection healthy
+      <div class="hidden border-t border-slate-800/70 p-4 lg:block">
+        <div class="mb-3 flex items-center justify-between rounded-xl border border-slate-800/60 bg-slate-900/50 px-3 py-2.5">
+          <div class="flex items-center gap-2 text-xs text-slate-400"><span class="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.9)]"></span><span id="api-status">API Status</span></div>
+          <button id="theme-toggle" type="button" aria-label="Switch theme" class="theme-button"><i id="theme-icon" data-lucide="sun" class="h-4 w-4"></i></button>
         </div>
       </div>
+
+      <nav class="flex h-16 items-center justify-around overflow-x-auto px-2 lg:hidden" aria-label="Mobile views">
+        <button class="mobile-nav active" data-view="overview"><i data-lucide="layout-dashboard"></i><span>Overview</span></button>
+        <button class="mobile-nav" data-view="dataset"><i data-lucide="database"></i><span>Data</span></button>
+        <button class="mobile-nav" data-view="traffic"><i data-lucide="radar"></i><span>Traffic</span></button>
+        <button class="mobile-nav" data-view="laboratory"><i data-lucide="flask-conical"></i><span>Models</span></button>
+        <button class="mobile-nav" data-view="explainability"><i data-lucide="brain-circuit"></i><span>SHAP</span></button>
+      </nav>
     </aside>
 
-    <main class="min-w-0">
-      <header class="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-slate-800/60 bg-slate-950/75 px-5 backdrop-blur-xl lg:px-8">
-        <div>
-          <p class="text-xs uppercase tracking-[0.2em] text-cyan-400">SOC Console</p>
-          <h1 id="page-title" class="text-lg font-semibold text-white">Traffic Dashboard</h1>
-        </div>
-        <div class="flex items-center gap-2">
-          <div class="hidden items-center gap-2 rounded-full border border-slate-800/70 bg-slate-900/70 px-3 py-2 text-xs text-slate-400 sm:flex">
-            <span class="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,.8)]"></span>
-            Live Session
-          </div>
-          <button id="theme-toggle" type="button" aria-label="Switch color theme" class="group flex h-10 w-10 items-center justify-center rounded-xl border border-slate-700/60 bg-slate-900/70 text-slate-300 shadow-lg transition-all duration-300 hover:-translate-y-0.5 hover:border-indigo-400/50 hover:text-indigo-300">
-            <i id="theme-icon" data-lucide="sun" class="h-4 w-4 transition-transform duration-300 group-hover:rotate-12"></i>
-          </button>
-        </div>
+    <main class="min-w-0 pt-16 lg:pt-0">
+      <header class="sticky top-16 z-40 flex h-16 items-center justify-between border-b border-slate-800/60 bg-slate-950/75 px-5 backdrop-blur-xl lg:top-0 lg:px-8">
+        <div><p class="text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-400">Network Security Intelligence</p><h1 id="page-title" class="mt-0.5 text-lg font-bold text-white">Platform Overview</h1></div>
+        <div class="flex items-center gap-2"><div class="hidden items-center gap-2 rounded-full border border-slate-700/50 bg-slate-900/50 px-3 py-2 text-xs text-slate-400 sm:flex"><span class="h-2 w-2 rounded-full bg-emerald-400"></span>Live Session</div><button id="mobile-theme-toggle" type="button" aria-label="Switch theme" class="theme-button lg:hidden"><i data-lucide="moon" class="h-4 w-4"></i></button></div>
       </header>
 
-      <div class="mx-auto max-w-[1500px] p-4 lg:p-8">
-        <section id="dashboard-view" class="view active">
-          <div class="mb-6 flex flex-col gap-3 rounded-lg border border-slate-800 bg-slate-900/80 p-4 md:flex-row md:items-center md:justify-between">
-            <div class="flex items-center gap-3">
-              <span class="rounded-md border border-emerald-400/30 bg-emerald-400/10 px-2 py-1 text-xs font-bold text-emerald-400">NIDS STATUS: ACTIVE</span>
-              <span class="text-sm text-slate-300">Model: <strong class="text-cyan-300">XGBoost (99.81% Acc)</strong></span>
-            </div>
-            <div id="threat-level" class="hidden items-center gap-2 rounded-md px-3 py-2 text-sm font-bold">
-              <span id="threat-dot" class="h-2 w-2 rounded-full"></span>
-              <span id="threat-text">THREAT LEVEL: UNKNOWN</span>
+      <div class="mx-auto max-w-[1600px] p-4 sm:p-6 lg:p-8">
+        <section id="overview-view" class="view active">
+          <div class="hero-grid relative overflow-hidden rounded-3xl border border-indigo-500/20 p-6 sm:p-8 lg:p-12">
+            <div class="hero-glow"></div>
+            <div class="relative z-10 max-w-4xl">
+              <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-indigo-400/20 bg-indigo-400/10 px-3 py-1.5 text-xs font-bold text-indigo-300"><span class="h-1.5 w-1.5 rounded-full bg-indigo-400 shadow-[0_0_12px_#818cf8]"></span>Explainable Cyber Defense</div>
+              <h2 class="gradient-title text-4xl font-extrabold leading-[1.05] sm:text-5xl lg:text-6xl">AI-Based Network Intrusion Detection System</h2>
+              <p class="mt-5 max-w-2xl text-base leading-7 text-slate-400 sm:text-lg">Secure your network with Explainable Machine Learning.</p>
+              <div class="mt-7 flex flex-wrap gap-3"><button class="primary-cta" data-open-view="traffic"><i data-lucide="radar" class="h-4 w-4"></i>Analyze Traffic</button><button class="secondary-cta" data-open-view="laboratory"><i data-lucide="flask-conical" class="h-4 w-4"></i>Explore Models</button></div>
             </div>
           </div>
 
-          <section class="mb-6 rounded-lg border border-slate-800 bg-slate-900">
-            <div class="border-b border-slate-800 px-5 py-4">
-              <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Packet Capture Analysis</p>
-              <h2 class="mt-1 font-semibold text-white">Upload network traffic CSV</h2>
+          <section class="glass-card mt-6 p-5 sm:p-6">
+            <div class="mb-5 flex items-center justify-between"><div><p class="eyebrow">System Architecture</p><h3 class="section-title">End-to-End Intelligence Pipeline</h3></div><span class="status-chip"><span></span>Operational</span></div>
+            <div class="architecture-flow">
+              <div class="flow-node"><i data-lucide="file-spreadsheet"></i><strong>Raw CSV</strong><small>Network flows</small></div><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
+              <div class="flow-node"><i data-lucide="settings-2"></i><strong>Preprocessing</strong><small>Scale + clean</small></div><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
+              <div class="flow-node flow-node-accent"><i data-lucide="cpu"></i><strong>XGBoost Engine</strong><small>15 predictions</small></div><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
+              <div class="flow-node"><i data-lucide="brain-circuit"></i><strong>SHAP AI</strong><small>Feature impact</small></div><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
+              <div class="flow-node"><i data-lucide="monitor-check"></i><strong>SOC Dashboard</strong><small>Actionable alerts</small></div>
             </div>
-            <form id="upload-form" class="p-5">
-              <input id="file-input" name="file" type="file" accept=".csv,text/csv" hidden>
-              <button id="drop-zone" type="button" class="flex min-h-44 w-full cursor-pointer flex-col items-center justify-center rounded-lg border border-dashed border-slate-700 bg-slate-950/70 px-5 text-center transition hover:border-cyan-500/70 hover:bg-cyan-500/[0.03]">
-                <span class="mb-3 flex h-12 w-12 items-center justify-center rounded-full border border-cyan-400/30 bg-cyan-400/10 text-cyan-400">
-                  <i data-lucide="upload-cloud" class="h-6 w-6"></i>
-                </span>
-                <span id="drop-title" class="font-semibold text-slate-200">Drop CIC-IDS2017 CSV here</span>
-                <span id="file-name" class="mt-2 text-sm text-slate-500">or select a file from your computer</span>
-              </button>
-
-              <div class="mt-4 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-                <div class="flex-1">
-                  <label for="model-select" class="mb-2 block text-xs font-semibold uppercase tracking-[0.16em] text-slate-500">Model Selection</label>
-                  <select id="model-select" name="model_type" class="w-full rounded-xl border border-slate-700/70 bg-slate-950/80 px-4 py-3 text-sm font-semibold text-slate-200 outline-none transition-all duration-300 focus:border-indigo-400/70 focus:ring-2 focus:ring-indigo-400/10 lg:max-w-xs">
-                    <option value="xgboost">XGBoost (Recommended)</option>
-                    <option value="random_forest">Random Forest</option>
-                  </select>
-                </div>
-                <div class="flex items-end justify-between gap-4">
-                  <p class="hidden text-xs text-slate-500 xl:block">Maximum file size: 256 MB · Processed in memory</p>
-                  <button id="analyze-button" type="submit" disabled class="inline-flex min-w-[190px] items-center justify-center gap-2 rounded-xl bg-emerald-500 px-5 py-3 text-sm font-bold text-slate-950 shadow-lg shadow-emerald-500/10 transition-all duration-300 hover:-translate-y-0.5 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40">
-                    <i data-lucide="scan-search" class="h-4 w-4"></i>
-                    Analyze Traffic
-                  </button>
-                </div>
-              </div>
-            </form>
-
-            <div id="loading" class="hidden border-t border-slate-800 px-5 py-4" role="status">
-              <div class="flex items-center gap-3 text-sm text-cyan-300"><span class="spinner"></span>Analyzing network flows...</div>
-            </div>
-            <section id="log-terminal" class="hidden border-t border-slate-800 p-5" aria-label="Live system logs">
-              <div class="overflow-hidden rounded-2xl border border-emerald-500/20 bg-black shadow-2xl shadow-emerald-950/20">
-                <div class="flex items-center justify-between border-b border-emerald-500/10 px-4 py-3">
-                  <div class="flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.16em] text-emerald-400">
-                    <span class="h-2 w-2 animate-pulse rounded-full bg-emerald-400 shadow-[0_0_12px_rgba(52,211,153,.9)]"></span>
-                    Live System Logs
-                  </div>
-                  <span class="text-[10px] text-slate-600">SOC-ENGINE / STDERR</span>
-                </div>
-                <div id="log-output" class="h-44 overflow-y-auto p-4 font-mono text-sm leading-7 text-emerald-400">
-                  <div id="log-lines"></div>
-                  <span class="inline-block h-4 w-2 animate-pulse bg-emerald-400 align-middle" aria-hidden="true"></span>
-                </div>
-              </div>
-            </section>
-            <div id="error-message" class="hidden border-t border-red-500/30 bg-red-500/5 px-5 py-4 text-sm text-red-300" role="alert"></div>
           </section>
 
-          <section id="results" class="hidden">
-            <div class="mb-4 flex items-end justify-between">
-              <div>
-                <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Latest Analysis</p>
-                <h2 class="mt-1 text-xl font-semibold text-white">Traffic overview</h2>
-              </div>
-              <span id="result-file" class="max-w-[45%] truncate text-xs text-slate-500"></span>
-            </div>
-
-            <div class="mb-6 grid gap-4 md:grid-cols-3">
-              <article class="relative overflow-hidden rounded-2xl border border-slate-800/70 bg-slate-900/75 p-5 shadow-xl backdrop-blur-xl transition-all duration-300 hover:-translate-y-1">
-                <i data-lucide="network" class="absolute -right-3 -bottom-4 h-24 w-24 opacity-[0.055]"></i>
-                <p class="text-xs uppercase tracking-[0.15em] text-slate-500">Total Flows</p>
-                <strong id="total-flows" class="mt-3 block text-3xl font-semibold text-white">0</strong>
-              </article>
-              <article class="relative overflow-hidden rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.05] p-5 shadow-xl backdrop-blur-xl transition-all duration-300 hover:-translate-y-1">
-                <i data-lucide="shield-check" class="absolute -right-3 -bottom-4 h-24 w-24 text-emerald-400 opacity-[0.08]"></i>
-                <p class="text-xs uppercase tracking-[0.15em] text-emerald-400">Benign Flows</p>
-                <strong id="benign-flows" class="mt-3 block text-3xl font-semibold text-emerald-300">0</strong>
-              </article>
-              <article class="relative overflow-hidden rounded-2xl border border-red-500/20 bg-red-500/[0.05] p-5 shadow-xl backdrop-blur-xl transition-all duration-300 hover:-translate-y-1">
-                <i data-lucide="triangle-alert" class="absolute -right-3 -bottom-4 h-24 w-24 text-red-400 opacity-[0.08]"></i>
-                <p class="text-xs uppercase tracking-[0.15em] text-red-400">Attack Flows</p>
-                <strong id="attack-flows" class="mt-3 block text-3xl font-semibold text-red-300">0</strong>
-              </article>
-            </div>
-
-            <div class="grid gap-6 xl:grid-cols-[360px_1fr]">
-              <article class="rounded-lg border border-slate-800 bg-slate-900 p-5">
-                <div class="mb-4">
-                  <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Classification</p>
-                  <h3 class="mt-1 font-semibold text-white">Attack Distribution</h3>
-                </div>
-                <div class="mx-auto h-[260px] max-w-[320px]"><canvas id="distribution-chart"></canvas></div>
-              </article>
-
-              <article class="overflow-hidden rounded-lg border border-slate-800 bg-slate-900">
-                <div class="border-b border-slate-800 px-5 py-4">
-                  <p class="text-xs uppercase tracking-[0.18em] text-slate-500">Priority Queue</p>
-                  <h3 class="mt-1 font-semibold text-white">Top 5 Most Suspicious Flows</h3>
-                </div>
-                <div class="overflow-x-auto">
-                  <table class="w-full min-w-[680px] text-left text-sm">
-                    <thead class="bg-slate-950/60 text-xs uppercase text-slate-500">
-                      <tr><th class="px-5 py-3">Port</th><th class="px-5 py-3">Duration</th><th class="px-5 py-3">Predicted Class</th><th class="px-5 py-3">Confidence</th></tr>
-                    </thead>
-                    <tbody id="flows-body" class="divide-y divide-slate-800"></tbody>
-                  </table>
-                </div>
-              </article>
-            </div>
-          </section>
-        </section>
-
-        <section id="metrics-view" class="view">
-          <div class="mb-6">
-            <p class="text-xs uppercase tracking-[0.18em] text-cyan-400">Explainable AI</p>
-            <h2 class="mt-1 text-2xl font-semibold text-white">Model Metrics & SHAP</h2>
+          <div class="mt-6 grid gap-5 lg:grid-cols-3">
+            <article class="info-card"><div class="info-icon bg-red-500/10 text-red-400"><i data-lucide="shield-alert"></i></div><p class="eyebrow">The Challenge</p><h3>The limits of traditional firewalls</h3><p>Signature-based systems rely on known patterns and may miss changing or previously unseen attack behavior.</p></article>
+            <article class="info-card"><div class="info-icon bg-indigo-500/10 text-indigo-400"><i data-lucide="database-zap"></i></div><p class="eyebrow">The Dataset</p><h3>CIC-IDS2017 at scale</h3><p>Realistic network flows from the Canadian Institute for Cybersecurity, represented through a stratified 500k training sample and 15 classes.</p></article>
+            <article class="info-card"><div class="info-icon bg-emerald-500/10 text-emerald-400"><i data-lucide="scan-eye"></i></div><p class="eyebrow">Data Integrity</p><h3>Leakage prevention</h3><p>IP addresses, flow IDs, timestamps, and duplicated header fields are excluded so the model learns traffic behavior rather than identity.</p></article>
           </div>
-
-          <div class="grid gap-6 xl:grid-cols-2">
-            <article class="rounded-lg border border-slate-800 bg-slate-900 p-5">
-              <h3 class="font-semibold text-white">Macro F1 Comparison</h3>
-              <p class="mt-1 text-xs text-slate-500">Higher is better</p>
-              <div class="mt-5 h-[320px]"><canvas id="metrics-chart"></canvas></div>
-            </article>
-
-            <article class="overflow-hidden rounded-lg border border-slate-800 bg-slate-900">
-              <div class="border-b border-slate-800 px-5 py-4">
-                <h3 class="font-semibold text-white">Global SHAP Summary</h3>
-              </div>
-              <div class="flex min-h-[360px] items-center justify-center p-4">
-                <img id="shap-image" src="/api/v1/shap-summary" alt="SHAP feature importance summary" class="max-h-[420px] max-w-full rounded border border-slate-800 object-contain">
-              </div>
-            </article>
-          </div>
-
-          <div id="class-metrics" class="mt-6 grid gap-3 md:grid-cols-2 xl:grid-cols-3"></div>
         </section>
 
         <section id="dataset-view" class="view">
-          <div class="mb-6">
-            <p class="text-xs uppercase tracking-[0.18em] text-cyan-400">Data Governance</p>
-            <h2 class="mt-1 text-2xl font-semibold text-white">Dataset Insights</h2>
+          <div class="page-heading"><div><p class="eyebrow">Data Intelligence</p><h2>Dataset Explorer</h2></div><span id="dataset-updated" class="status-chip">Loading data</span></div>
+          <div class="mt-6 grid gap-5 md:grid-cols-3">
+            <article class="stat-card"><i data-lucide="rows-3" class="stat-icon text-indigo-400"></i><p>Records</p><strong id="dataset-records">500,000</strong><small>Stratified training sample</small></article>
+            <article class="stat-card"><i data-lucide="columns-3" class="stat-icon text-cyan-400"></i><p>Features</p><strong id="dataset-features">77</strong><small>Active model inputs</small></article>
+            <article class="stat-card"><i data-lucide="tags" class="stat-icon text-emerald-400"></i><p>Classes</p><strong id="dataset-classes">15</strong><small>Benign and attack labels</small></article>
           </div>
-
-          <article class="mb-6 grid gap-4 rounded-lg border border-cyan-500/20 bg-cyan-500/[0.04] p-5 sm:grid-cols-3">
-            <div><p class="text-xs uppercase text-slate-500">Dataset</p><strong class="mt-2 block text-lg text-cyan-300">CIC-IDS2017</strong></div>
-            <div><p class="text-xs uppercase text-slate-500">Training Sample</p><strong class="mt-2 block text-lg text-cyan-300">500,000 rows</strong></div>
-            <div><p class="text-xs uppercase text-slate-500">Features Used</p><strong class="mt-2 block text-lg text-cyan-300">77</strong></div>
-          </article>
-
-          <div class="grid gap-6 xl:grid-cols-2">
-            <article class="rounded-lg border border-red-500/20 bg-red-500/[0.03]">
-              <div class="border-b border-red-500/20 px-5 py-4">
-                <h3 class="font-semibold text-red-300">Dropped Features (Leakage Prevention)</h3>
-              </div>
-              <div id="dropped-features" class="divide-y divide-red-500/10 p-5"></div>
-            </article>
-
-            <article class="rounded-lg border border-emerald-500/20 bg-emerald-500/[0.03]">
-              <div class="border-b border-emerald-500/20 px-5 py-4">
-                <h3 class="font-semibold text-emerald-300">Active Features</h3>
-              </div>
-              <div id="active-features" class="space-y-5 p-5"></div>
-            </article>
+          <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(300px,.75fr)_minmax(0,1.25fr)]">
+            <article class="glass-card p-5"><div class="card-heading"><div><p class="eyebrow">Class Balance</p><h3>Traffic Distribution</h3></div></div><div class="mt-5 h-[330px]"><canvas id="distribution-chart"></canvas></div></article>
+            <article class="glass-card overflow-hidden"><div class="card-heading px-5 pt-5"><div><p class="eyebrow">Raw Samples</p><h3>First Five Flows</h3></div></div><div class="mt-4 overflow-x-auto"><table class="premium-table"><thead><tr><th>Destination Port</th><th>Flow Duration</th><th>Packet Length Mean</th><th>Flow Bytes/s</th><th>Label</th></tr></thead><tbody id="preview-body"></tbody></table></div></article>
           </div>
         </section>
 
-        <section id="overview-view" class="view">
-          <div class="mb-6">
-            <p class="text-xs uppercase tracking-[0.18em] text-cyan-400">Project Documentation</p>
-            <h2 class="mt-1 text-2xl font-semibold text-white">Project Overview</h2>
-          </div>
-
-          <article class="mb-6 rounded-lg border border-emerald-500/20 bg-slate-900 p-6">
-            <div class="flex items-start gap-4">
-              <span class="hidden h-12 w-12 shrink-0 items-center justify-center rounded-lg border border-emerald-400/30 bg-emerald-400/10 text-emerald-400 sm:flex">
-                <i data-lucide="shield-check" class="h-6 w-6"></i>
-              </span>
-              <div>
-                <p class="text-xs uppercase tracking-[0.18em] text-emerald-400">Project Objective</p>
-                <h3 class="mt-2 text-xl font-semibold text-white">AI-Based Network Intrusion Detection System (NIDS)</h3>
-                <p class="mt-3 max-w-4xl text-sm leading-7 text-slate-300">
-                  This project uses machine learning to detect cyber attacks in network traffic and classify each flow as benign or a specific attack category. SHAP is also used to explain the model predictions, helping analysts understand which traffic features influenced each result.
-                </p>
-              </div>
-            </div>
-          </article>
-
-          <article class="mb-6 rounded-lg border border-slate-800 bg-slate-900 p-6">
-            <p class="text-xs uppercase tracking-[0.18em] text-cyan-400">Training Data</p>
-            <h3 class="mt-2 text-xl font-semibold text-white">Dataset: CIC-IDS2017</h3>
-            <p class="mt-3 max-w-4xl text-sm leading-7 text-slate-300">
-              CIC-IDS2017 is a Canadian Institute for Cybersecurity dataset containing realistic benign and malicious network flows, with more than 2.8 million usable records. A reproducible stratified sample of 500,000 rows was used to train and evaluate the models while preserving broad attack-class representation.
-            </p>
-            <div class="mt-5 flex flex-wrap gap-2">
-              <span class="rounded-full border border-red-500/25 bg-red-500/10 px-3 py-1 text-xs font-semibold text-red-300">DDoS</span>
-              <span class="rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold text-orange-300">DoS</span>
-              <span class="rounded-full border border-cyan-500/25 bg-cyan-500/10 px-3 py-1 text-xs font-semibold text-cyan-300">Port Scan</span>
-              <span class="rounded-full border border-violet-500/25 bg-violet-500/10 px-3 py-1 text-xs font-semibold text-violet-300">Brute Force</span>
-              <span class="rounded-full border border-pink-500/25 bg-pink-500/10 px-3 py-1 text-xs font-semibold text-pink-300">Web Attacks</span>
-              <span class="rounded-full border border-amber-500/25 bg-amber-500/10 px-3 py-1 text-xs font-semibold text-amber-300">Bot</span>
-              <span class="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-300">Infiltration</span>
-              <span class="rounded-full border border-slate-500/25 bg-slate-500/10 px-3 py-1 text-xs font-semibold text-slate-300">BENIGN</span>
-            </div>
-          </article>
-
-          <article class="mb-6 rounded-lg border border-slate-800 bg-slate-900 p-6">
-            <p class="text-xs uppercase tracking-[0.18em] text-cyan-400">End-to-End Workflow</p>
-            <h3 class="mt-2 text-xl font-semibold text-white">System Architecture</h3>
-
-            <div class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-5">
-              <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
-                <div class="mb-3 flex h-8 w-8 items-center justify-center rounded border border-cyan-400/30 bg-cyan-400/10 text-cyan-300"><span class="text-xs font-bold">1</span></div>
-                <h4 class="text-sm font-semibold text-white">Data Ingestion</h4>
-                <p class="mt-2 text-xs leading-6 text-slate-400">A CIC-IDS2017 CSV is uploaded through the dashboard.</p>
-              </div>
-              <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
-                <div class="mb-3 flex h-8 w-8 items-center justify-center rounded border border-cyan-400/30 bg-cyan-400/10 text-cyan-300"><span class="text-xs font-bold">2</span></div>
-                <h4 class="text-sm font-semibold text-white">Preprocessing</h4>
-                <p class="mt-2 text-xs leading-6 text-slate-400">Infinity values, missing values, scaling, and leakage columns are handled.</p>
-              </div>
-              <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
-                <div class="mb-3 flex h-8 w-8 items-center justify-center rounded border border-emerald-400/30 bg-emerald-400/10 text-emerald-300"><span class="text-xs font-bold">3</span></div>
-                <h4 class="text-sm font-semibold text-white">ML Model</h4>
-                <p class="mt-2 text-xs leading-6 text-slate-400">The XGBoost classifier predicts between 15 traffic classes.</p>
-              </div>
-              <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
-                <div class="mb-3 flex h-8 w-8 items-center justify-center rounded border border-violet-400/30 bg-violet-400/10 text-violet-300"><span class="text-xs font-bold">4</span></div>
-                <h4 class="text-sm font-semibold text-white">Explainability</h4>
-                <p class="mt-2 text-xs leading-6 text-slate-400">SHAP calculates and visualizes feature impacts on the prediction.</p>
-              </div>
-              <div class="rounded-lg border border-slate-800 bg-slate-950 p-4">
-                <div class="mb-3 flex h-8 w-8 items-center justify-center rounded border border-emerald-400/30 bg-emerald-400/10 text-emerald-300"><span class="text-xs font-bold">5</span></div>
-                <h4 class="text-sm font-semibold text-white">Dashboard</h4>
-                <p class="mt-2 text-xs leading-6 text-slate-400">The Flask API returns JSON for charts, counts, and suspicious flows.</p>
-              </div>
-            </div>
-          </article>
-
-          <div class="grid gap-6 xl:grid-cols-2">
-            <article class="rounded-lg border border-slate-800 bg-slate-900 p-6">
-              <p class="text-xs uppercase tracking-[0.18em] text-cyan-400">Technology</p>
-              <h3 class="mt-2 text-lg font-semibold text-white">Tech Stack</h3>
-              <div class="mt-5 flex flex-wrap gap-2">
-                <span class="rounded-md border border-cyan-500/20 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300">Python</span>
-                <span class="rounded-md border border-cyan-500/20 bg-cyan-500/10 px-3 py-2 text-xs font-semibold text-cyan-300">Flask</span>
-                <span class="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300">Scikit-learn</span>
-                <span class="rounded-md border border-emerald-500/20 bg-emerald-500/10 px-3 py-2 text-xs font-semibold text-emerald-300">XGBoost</span>
-                <span class="rounded-md border border-violet-500/20 bg-violet-500/10 px-3 py-2 text-xs font-semibold text-violet-300">SHAP</span>
-                <span class="rounded-md border border-sky-500/20 bg-sky-500/10 px-3 py-2 text-xs font-semibold text-sky-300">Tailwind CSS</span>
-                <span class="rounded-md border border-amber-500/20 bg-amber-500/10 px-3 py-2 text-xs font-semibold text-amber-300">Chart.js</span>
-              </div>
+        <section id="traffic-view" class="view">
+          <div class="page-heading"><div><p class="eyebrow">Live Detection</p><h2>Traffic Analysis</h2></div><div id="selected-engine" class="status-chip"><span></span><strong id="selected-engine-label">Model: XGBoost</strong><strong id="selected-engine-accuracy">Loading metrics…</strong></div></div>
+          <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,.75fr)]">
+            <article class="glass-card p-5 sm:p-6">
+              <form id="upload-form">
+                <input id="file-input" type="file" accept=".csv,text/csv" hidden>
+                <div class="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><label for="model-select" class="mb-2 block text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Inference Engine</label><select id="model-select" class="premium-select"><option value="xgboost">XGBoost (Recommended)</option><option value="random_forest">Random Forest</option></select></div><div class="flex items-center gap-2 text-xs text-slate-500"><i data-lucide="lock-keyhole" class="h-4 w-4 text-emerald-400"></i>Processed in memory</div></div>
+                <button id="drop-zone" type="button" class="upload-zone"><span class="upload-icon"><i data-lucide="cloud-upload" class="h-7 w-7"></i></span><strong id="file-name">Drop a CIC-IDS2017 CSV here</strong><span>or select a file from your computer</span></button>
+                <button id="analyze-button" type="submit" disabled class="primary-cta mt-5 w-full sm:w-auto"><i data-lucide="scan-search" class="h-4 w-4"></i>Run Inference</button>
+              </form>
+              <section id="log-terminal" class="mt-5 hidden"><div class="terminal-head"><span><i></i>Live System Logs</span><small>SOC-ENGINE</small></div><div id="log-output" class="terminal-output"><div id="log-lines"></div><span class="terminal-cursor"></span></div></section>
+              <div id="error-message" class="error-message hidden"></div>
             </article>
-
-            <article class="rounded-lg border border-slate-800 bg-slate-900 p-6">
-              <p class="text-xs uppercase tracking-[0.18em] text-cyan-400">Code Organization</p>
-              <h3 class="mt-2 text-lg font-semibold text-white">Project Structure</h3>
-              <pre class="mt-4 overflow-x-auto rounded-lg border border-slate-800 bg-slate-950 p-4 text-xs leading-6 text-slate-300"><code>NIDS/
-├── backend/app/              (Flask routes &amp; API)
-├── ml/                       (Training &amp; artifacts)
-│   ├── src/                  (Python scripts)
-│   └── artifacts/models/     (Saved .pkl files)
-├── research/                 (SHAP plots &amp; CSV metrics)
-└── MachineLearningCVE/       (Raw CSV data)</code></pre>
-            </article>
+            <aside class="glass-card p-5 sm:p-6"><p class="eyebrow">Selected Engine</p><h3 class="section-title">Model Configuration</h3><div id="engine-summary" class="mt-5 space-y-3"></div></aside>
           </div>
+          <section id="analysis-results" class="mt-6 hidden"><div class="grid gap-5 md:grid-cols-3"><article class="stat-card"><i data-lucide="network" class="stat-icon text-indigo-400"></i><p>Total Flows</p><strong id="total-flows">0</strong><small>Rows classified</small></article><article class="stat-card"><i data-lucide="shield-check" class="stat-icon text-emerald-400"></i><p>Benign</p><strong id="benign-flows">0</strong><small>Normal traffic</small></article><article class="stat-card"><i data-lucide="triangle-alert" class="stat-icon text-red-400"></i><p>Attacks</p><strong id="attack-flows">0</strong><small>Suspicious traffic</small></article></div><div class="mt-6 grid gap-6 xl:grid-cols-[360px_minmax(0,1fr)]"><article class="glass-card p-5"><div class="card-heading"><div><p class="eyebrow">Classification</p><h3>Threat Distribution</h3></div></div><div class="mt-5 h-[300px]"><canvas id="traffic-chart"></canvas></div></article><article class="glass-card overflow-hidden"><div class="card-heading px-5 pt-5"><div><p class="eyebrow">Priority Queue</p><h3>Top 5 Suspicious Flows</h3></div></div><div class="mt-4 overflow-x-auto"><table class="premium-table"><thead><tr><th>Port</th><th>Duration</th><th>Prediction</th><th>Confidence</th></tr></thead><tbody id="flows-body"></tbody></table></div></article></div></section>
         </section>
+
+        <section id="laboratory-view" class="view">
+          <div class="page-heading"><div><p class="eyebrow">Research Workbench</p><h2>Model Laboratory</h2></div><span class="status-chip"><span></span>Artifacts loaded</span></div>
+          <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]"><article class="glass-card p-5"><div class="card-heading"><div><p class="eyebrow">Head-to-Head</p><h3>Accuracy & Macro F1</h3></div></div><div class="mt-5 h-[360px]"><canvas id="model-chart"></canvas></div></article><article class="glass-card overflow-hidden"><div class="card-heading px-5 pt-5"><div><p class="eyebrow">Evaluation Report</p><h3>Final Metrics</h3></div></div><div class="mt-4 overflow-x-auto"><table class="premium-table"><thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>Macro F1</th></tr></thead><tbody id="model-metrics-body"></tbody></table></div></article></div>
+          <article class="glass-card mt-6 p-5"><div class="card-heading"><div><p class="eyebrow">Class-Level Evidence</p><h3>XGBoost Class Performance</h3></div></div><div id="class-metrics-grid" class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3"></div></article>
+        </section>
+
+        <section id="explainability-view" class="view">
+          <div class="page-heading"><div><p class="eyebrow">Explainable AI</p><h2>SHAP Explainability</h2></div><span class="status-chip"><span></span>Global analysis</span></div>
+          <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,.75fr)]"><article class="glass-card p-5"><div class="card-heading"><div><p class="eyebrow">Global Importance</p><h3>SHAP Summary Plot</h3></div></div><div class="mt-5 flex min-h-[420px] items-center justify-center overflow-hidden rounded-2xl bg-slate-950/40 p-3"><img id="shap-image" src="/api/v1/shap-summary" alt="SHAP feature importance summary" class="max-h-[520px] max-w-full rounded-xl object-contain"></div></article><article class="glass-card p-5"><p class="eyebrow">Interpretation</p><h3 class="section-title">How SHAP helps analysts</h3><div class="mt-5 space-y-4 text-sm leading-7 text-slate-400"><p>SHAP measures how much each traffic feature moves a model prediction away from or toward an attack class.</p><div class="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-4"><strong class="text-indigo-300">Positive impact</strong><p class="mt-1">Features increasing the probability of an attack.</p></div><div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4"><strong class="text-emerald-300">Negative impact</strong><p class="mt-1">Features supporting a benign classification.</p></div></div></article></div>
+        </section>
+      </div>
+    </main>
   </div>
 
-  <script>
-    (() => {
-      let distributionChart = null;
-      let metricsChart = null;
-      let metricsLoaded = false;
-      let datasetLoaded = false;
-
-      function applyTheme(theme, persist = true) {
-        const dark = theme === "dark";
-        document.documentElement.classList.toggle("dark", dark);
-        document.body.classList.toggle("light-mode", !dark);
-        const toggle = document.getElementById("theme-toggle");
-        const icon = document.getElementById("theme-icon");
-        if (persist) localStorage.setItem("nids-theme", theme);
-        if (toggle) toggle.setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
-        if (icon) icon.setAttribute("data-lucide", dark ? "sun" : "moon");
-        if (window.lucide) lucide.createIcons();
-        updateChartTheme();
-      }
-
-      function chartPalette() {
-        const dark = document.documentElement.classList.contains("dark");
-        return {
-          text: dark ? "#94a3b8" : "#64748b",
-          grid: dark ? "#1e293b" : "#e2e8f0",
-          legend: dark ? "#cbd5e1" : "#334155"
-        };
-      }
-
-      function updateChartTheme() {
-        const palette = chartPalette();
-        if (distributionChart) {
-          distributionChart.options.plugins.legend.labels.color = palette.legend;
-          distributionChart.update();
-        }
-        if (metricsChart) {
-          metricsChart.options.scales.x.ticks.color = palette.text;
-          metricsChart.options.scales.y.ticks.color = palette.text;
-          metricsChart.options.scales.y.grid.color = palette.grid;
-          metricsChart.options.scales.x.grid.color = palette.grid;
-          metricsChart.update();
-        }
-      }
-
-      const savedTheme = localStorage.getItem("nids-theme");
-      const initialTheme = savedTheme || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
-      applyTheme(initialTheme, false);
-
-      document.getElementById("theme-toggle").addEventListener("click", () => {
-        applyTheme(document.documentElement.classList.contains("dark") ? "light" : "dark");
-      });
-
-      const navButtons = document.querySelectorAll(".nav-button");
-      const views = {
-        dashboard: document.getElementById("dashboard-view"),
-        metrics: document.getElementById("metrics-view"),
-        dataset: document.getElementById("dataset-view"),
-        overview: document.getElementById("overview-view")
-      };
-      const titles = {
-        dashboard: "Traffic Dashboard",
-        metrics: "Model Metrics",
-        dataset: "Dataset Insights",
-        overview: "Project Overview"
-      };
-
-      function showView(viewName) {
-        navButtons.forEach(button => button.classList.toggle("active", button.dataset.view === viewName));
-        Object.entries(views).forEach(([name, element]) => element.classList.toggle("active", name === viewName));
-        document.getElementById("page-title").textContent = titles[viewName];
-        if (viewName === "metrics") loadModelMetrics();
-        if (viewName === "dataset") loadDatasetInfo();
-      }
-
-      navButtons.forEach(button => button.addEventListener("click", () => showView(button.dataset.view)));
-
-      const form = document.getElementById("upload-form");
-      const input = document.getElementById("file-input");
-      const dropZone = document.getElementById("drop-zone");
-      const fileName = document.getElementById("file-name");
-      const analyzeButton = document.getElementById("analyze-button");
-      const loading = document.getElementById("loading");
-      const errorMessage = document.getElementById("error-message");
-      const modelSelect = document.getElementById("model-select");
-      const logTerminal = document.getElementById("log-terminal");
-      const logLines = document.getElementById("log-lines");
-      let selectedFile = null;
-
-      function chooseFile(file) {
-        if (!file) return;
-        if (!file.name.toLowerCase().endsWith(".csv")) {
-          selectedFile = null;
-          fileName.textContent = "Please choose a .csv file.";
-          analyzeButton.disabled = true;
-          return;
-        }
-        selectedFile = file;
-        fileName.textContent = `${file.name} · ${(file.size / (1024 * 1024)).toFixed(2)} MB`;
-        analyzeButton.disabled = false;
-        errorMessage.classList.add("hidden");
-      }
-
-      dropZone.addEventListener("click", () => input.click());
-      input.addEventListener("change", () => chooseFile(input.files[0]));
-      ["dragenter", "dragover"].forEach(eventName => dropZone.addEventListener(eventName, event => {
-        event.preventDefault();
-        dropZone.classList.add("drop-active");
-      }));
-      ["dragleave", "drop"].forEach(eventName => dropZone.addEventListener(eventName, event => {
-        event.preventDefault();
-        dropZone.classList.remove("drop-active");
-      }));
-      dropZone.addEventListener("drop", event => chooseFile(event.dataTransfer.files[0]));
-
-      function renderDistributionChart(counts) {
-        const entries = Object.entries(counts).filter(([label]) => label !== "BENIGN");
-        const ctx = document.getElementById("distribution-chart");
-        if (distributionChart) distributionChart.destroy();
-        distributionChart = new Chart(ctx, {
-          type: "doughnut",
-          data: {
-            labels: entries.map(([label]) => label),
-            datasets: [{
-              data: entries.map(([, count]) => count),
-              backgroundColor: ["#ef4444", "#f97316", "#eab308", "#06b6d4", "#8b5cf6", "#ec4899", "#14b8a6"],
-              borderColor: "#0f172a",
-              borderWidth: 3
-            }]
-          },
-          options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-              legend: { position: "bottom", labels: { color: chartPalette().legend, boxWidth: 10, padding: 12 } }
-            },
-            cutout: "58%"
-          }
-        });
-      }
-
-      function renderThreatLevel(counts) {
-        const attackCount = Object.entries(counts).reduce((total, [label, count]) => label === "BENIGN" ? total : total + Number(count), 0);
-        const banner = document.getElementById("threat-level");
-        const dot = document.getElementById("threat-dot");
-        const text = document.getElementById("threat-text");
-        banner.classList.remove("hidden");
-        banner.classList.add("flex");
-        if (attackCount > 0) {
-          banner.className = "flex items-center gap-2 rounded-md border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm font-bold text-red-300";
-          dot.className = "h-2 w-2 rounded-full bg-red-400 shadow-[0_0_10px_#f87171]";
-          text.textContent = `THREAT LEVEL: RED · ${attackCount.toLocaleString()} ATTACKS`;
-        } else {
-          banner.className = "flex items-center gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm font-bold text-emerald-300";
-          dot.className = "h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_10px_#34d399]";
-          text.textContent = "THREAT LEVEL: GREEN · NO ATTACKS";
-        }
-      }
-
-      function renderFlows(flows) {
-        const body = document.getElementById("flows-body");
-        body.replaceChildren();
-        if (!flows.length) {
-          body.innerHTML = '<tr><td colspan="4" class="px-5 py-8 text-center text-slate-500">No suspicious flows detected.</td></tr>';
-          return;
-        }
-        flows.slice(0, 5).forEach(flow => {
-          const row = document.createElement("tr");
-          const attack = flow.predicted_label !== "BENIGN";
-          row.innerHTML = `
-            <td class="px-5 py-4 text-cyan-300">${flow.destination_port ?? "N/A"}</td>
-            <td class="px-5 py-4 text-slate-300">${flow.flow_duration == null ? "N/A" : Number(flow.flow_duration).toLocaleString()}</td>
-            <td class="px-5 py-4"><span class="rounded px-2 py-1 text-xs font-bold ${attack ? "bg-red-500/10 text-red-300" : "bg-emerald-500/10 text-emerald-300"}">${flow.predicted_label}</span></td>
-            <td class="px-5 py-4 text-slate-300">${(Number(flow.confidence) * 100).toFixed(1)}%</td>`;
-          body.append(row);
-        });
-      }
-
-      function appendTerminalLog(message) {
-        const line = document.createElement("div");
-        line.textContent = `> ${message}`;
-        logLines.append(line);
-        const output = document.getElementById("log-output");
-        output.scrollTop = output.scrollHeight;
-      }
-
-      form.addEventListener("submit", async event => {
-        event.preventDefault();
-        if (!selectedFile) return;
-        const modelType = modelSelect.value;
-        const modelName = modelType === "random_forest" ? "Random Forest" : "XGBoost";
-        const body = new FormData();
-        body.append("file", selectedFile);
-        body.append("model_type", modelType);
-
-        logTerminal.classList.remove("hidden");
-        logLines.replaceChildren();
-        appendTerminalLog("Uploading file to Flask API...");
-        const simulatedLogs = [
-          "Reading CSV and validating 77 feature columns...",
-          `Running ${modelName} inference engine...`,
-          "Calculating threat probabilities...",
-        ];
-        let simulatedIndex = 0;
-        const logTimer = window.setInterval(() => {
-          if (simulatedIndex < simulatedLogs.length) {
-            appendTerminalLog(simulatedLogs[simulatedIndex]);
-            simulatedIndex += 1;
-          }
-        }, 650);
-
-        loading.classList.remove("hidden");
-        errorMessage.classList.add("hidden");
-        analyzeButton.disabled = true;
-        document.getElementById("results").classList.add("hidden");
-
-        try {
-          const response = await fetch("/api/v1/analyze", { method: "POST", body });
-          const payload = await response.json();
-          window.clearInterval(logTimer);
-          if (!response.ok) throw new Error(payload.error || `Request failed (${response.status}).`);
-
-          (payload.logs || []).forEach(log => appendTerminalLog(log));
-          appendTerminalLog("Analysis Complete.");
-
-          const counts = payload.counts || {};
-          const total = Number(payload.row_count || 0);
-          const benign = Number(counts.BENIGN || 0);
-          const attacks = total - benign;
-          document.getElementById("total-flows").textContent = total.toLocaleString();
-          document.getElementById("benign-flows").textContent = benign.toLocaleString();
-          document.getElementById("attack-flows").textContent = attacks.toLocaleString();
-          document.getElementById("result-file").textContent = selectedFile.name;
-          renderThreatLevel(counts);
-          renderDistributionChart(counts);
-          renderFlows(payload.top_suspicious_flows || []);
-          document.getElementById("results").classList.remove("hidden");
-          document.getElementById("results").scrollIntoView({ behavior: "smooth", block: "start" });
-        } catch (error) {
-          window.clearInterval(logTimer);
-          appendTerminalLog(`Error: ${error.message || "Analysis failed. Please try again."}`);
-          errorMessage.textContent = error.message || "Analysis failed. Please try again.";
-          errorMessage.classList.remove("hidden");
-        } finally {
-          loading.classList.add("hidden");
-          analyzeButton.disabled = !selectedFile;
-        }
-      });
-
-      async function loadModelMetrics() {
-        if (!metricsLoaded) {
-          try {
-            const response = await fetch("/api/v1/model-info");
-            const payload = await response.json();
-            if (!response.ok) throw new Error(payload.error || "Could not load model metrics.");
-
-            const rows = payload.final_metrics || [];
-            const labels = rows.map(row => row.Model);
-            const scores = rows.map(row => Number(row["Macro F1"] || 0) * 100);
-            if (metricsChart) metricsChart.destroy();
-            metricsChart = new Chart(document.getElementById("metrics-chart"), {
-              type: "bar",
-              data: {
-                labels,
-                datasets: [{ label: "Macro F1 (%)", data: scores, backgroundColor: ["#64748b", "#22d3ee"], borderRadius: 4 }]
-              },
-              options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                  y: { beginAtZero: true, max: 100, ticks: { color: chartPalette().text }, grid: { color: chartPalette().grid } },
-                  x: { ticks: { color: chartPalette().text }, grid: { color: chartPalette().grid } }
-                },
-                plugins: { legend: { display: false } }
-              }
-            });
-
-            const classContainer = document.getElementById("class-metrics");
-            classContainer.replaceChildren();
-            (payload.class_wise_metrics || []).slice(0, 15).forEach(row => {
-              const card = document.createElement("article");
-              card.className = "rounded-lg border border-slate-800 bg-slate-900 p-4";
-              card.innerHTML = `<p class="text-sm font-semibold text-slate-200">${row.Class}</p><div class="mt-3 grid grid-cols-3 gap-2 text-xs text-slate-500"><span>Precision<strong class="mt-1 block text-cyan-300">${(Number(row.Precision) * 100).toFixed(1)}%</strong></span><span>Recall<strong class="mt-1 block text-emerald-300">${(Number(row.Recall) * 100).toFixed(1)}%</strong></span><span>F1<strong class="mt-1 block text-white">${(Number(row["F1-score"]) * 100).toFixed(1)}%</strong></span></div>`;
-              classContainer.append(card);
-            });
-            metricsLoaded = true;
-          } catch (error) {
-            document.getElementById("class-metrics").innerHTML = `<p class="text-sm text-red-300">${error.message}</p>`;
-          }
-        }
-      }
-
-      async function loadDatasetInfo() {
-        if (!datasetLoaded) {
-          try {
-            const response = await fetch("/api/v1/dataset-info");
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || "Could not load dataset metadata.");
-
-            const dropped = document.getElementById("dropped-features");
-            dropped.replaceChildren();
-            (data.dropped_features || []).forEach(feature => {
-              const item = document.createElement("article");
-              item.className = "py-3";
-              item.innerHTML = `<div class="flex items-start gap-3"><i data-lucide="shield-x" class="mt-0.5 h-4 w-4 shrink-0 text-red-400"></i><div><p class="text-sm font-semibold text-red-200">${feature.name}</p><p class="mt-1 text-xs leading-relaxed text-slate-400">${feature.reason}</p></div></div>`;
-              dropped.append(item);
-            });
-
-            const active = document.getElementById("active-features");
-            active.replaceChildren();
-            (data.used_features || []).forEach(group => {
-              const section = document.createElement("section");
-              section.innerHTML = `<h4 class="mb-2 text-xs font-bold uppercase tracking-[0.15em] text-emerald-400">${group.category}</h4><div class="flex flex-wrap gap-2"></div>`;
-              const container = section.querySelector("div");
-              group.features.forEach(feature => {
-                const badge = document.createElement("span");
-                badge.className = "rounded border border-emerald-500/15 bg-slate-950/50 px-2 py-1 text-xs text-slate-300";
-                badge.textContent = feature;
-                container.append(badge);
-              });
-              active.append(section);
-            });
-            datasetLoaded = true;
-          } catch (error) {
-            document.getElementById("active-features").innerHTML = `<p class="text-sm text-red-300">${error.message}</p>`;
-          }
-        }
-        if (window.lucide) lucide.createIcons();
-      }
-
-      if (window.lucide) lucide.createIcons();
-    })();
-  </script>
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>

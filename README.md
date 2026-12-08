@@ -104,6 +104,18 @@ The health endpoint can be checked directly:
 curl.exe http://127.0.0.1:5000/api/v1/health
 ```
 
+The Dataset Explorer reads real counts and sample rows from
+`research/tables/dataset_stats.json`. Regenerate that file from the source CSVs
+with:
+
+```powershell
+python .\ml\src\evaluation\generate_dataset_stats.py
+```
+
+The resulting data is available at `GET /api/v1/dataset-stats`. Traffic
+analysis continues to default to XGBoost; submit `model_type=xgboost` or
+`model_type=random_forest` with the CSV to select an inference model.
+
 ## Research Results
 
 The final model and evaluation results are stored in:
