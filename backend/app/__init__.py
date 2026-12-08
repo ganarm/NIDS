@@ -222,6 +222,7 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
         counts: Counter[str] = Counter()
         top_flows: list[dict[str, Any]] = []
         total_rows = 0
+        received_columns: list[str] | None = None
 
         try:
             chunks = pd.read_csv(
@@ -238,6 +239,8 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
                     raise InvalidCSVError(
                         f"CSV contains duplicate column names: {duplicate_columns}"
                     )
+                if received_columns is None:
+                    received_columns = [str(column) for column in chunk.columns]
 
                 feature_chunk = chunk.drop(
                     columns=[
@@ -351,6 +354,16 @@ def create_app(config: dict[str, Any] | None = None) -> Flask:
                 "counts": ordered_counts,
                 "top_suspicious_flows": top_flows[:5],
                 "model_name": model_name,
+                "processing": {
+                    "columns_received": received_columns or [],
+                    "features_used": expected_features,
+                    "columns_excluded": [
+                        column
+                        for column in (LABEL_COLUMN, *sorted(LEAKAGE_COLUMNS))
+                        if received_columns and column in received_columns
+                    ],
+                    "chunk_size": CSV_CHUNK_SIZE,
+                },
                 "logs": [
                     "Initialized inference engine.",
                     f"Parsed CSV successfully. Found {total_rows:,} rows.",

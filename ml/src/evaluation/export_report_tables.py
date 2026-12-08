@@ -189,6 +189,9 @@ def validate_run_metrics(
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="backslashreplace")
+    os.environ.setdefault("MLFLOW_ALLOW_FILE_STORE", "true")
     tracking_uri, runs = get_completed_runs()
     print(f"Using MLflow tracking store: {tracking_uri}")
     print("Recreating the original 500,000-row sample and stratified test split...")
@@ -200,7 +203,7 @@ def main() -> None:
         )
 
     final_rows: list[dict[str, Any]] = []
-    xgboost_report: tuple[np.ndarray, np.ndarray] | None = None
+    class_rows: list[dict[str, Any]] = []
     for run_name, display_name in MODEL_NAMES.items():
         run = runs[run_name]
         model = mlflow.sklearn.load_model(f"runs:/{run.info.run_id}/model")
@@ -227,31 +230,24 @@ def main() -> None:
                 },
             }
         )
-        if run_name == "E03_XGBoost":
-            xgboost_report = (y_test.copy(), np.asarray(predictions))
+        precision, recall, f1, support = precision_recall_fscore_support(
+            y_test,
+            predictions,
+            labels=class_ids,
+            zero_division=0,
+        )
+        class_rows.extend(
+            {
+                "Class": class_names[index],
+                "Precision": float(precision[index]),
+                "Recall": float(recall[index]),
+                "F1-score": float(f1[index]),
+                "Support": int(support[index]),
+                "Model": display_name,
+            }
+            for index in range(len(class_names))
+        )
         del model, predictions
-
-    if xgboost_report is None:
-        raise RuntimeError("The completed E03 XGBoost run was not evaluated.")
-
-    y_true, xgboost_predictions = xgboost_report
-    precision, recall, f1, support = precision_recall_fscore_support(
-        y_true,
-        xgboost_predictions,
-        labels=class_ids,
-        zero_division=0,
-    )
-    class_rows = [
-        {
-            "Class": class_names[index],
-            "Precision": float(precision[index]),
-            "Recall": float(recall[index]),
-            "F1-score": float(f1[index]),
-            "Support": int(support[index]),
-            "Model": "XGBoost (E03)",
-        }
-        for index in range(len(class_names))
-    ]
 
     FINAL_METRICS_PATH.parent.mkdir(parents=True, exist_ok=True)
     pd.DataFrame(final_rows).to_csv(
@@ -269,7 +265,7 @@ def main() -> None:
 
     print("\nFinal metrics (Precision and Recall are macro averages):")
     print(pd.DataFrame(final_rows).to_string(index=False, float_format=lambda x: f"{x:.12f}"))
-    print("\nClass-wise metrics for best run E03 XGBoost:")
+    print("\nClass-wise metrics for both evaluated models:")
     print(pd.DataFrame(class_rows).to_string(index=False, float_format=lambda x: f"{x:.12f}"))
     print(f"\nSaved: {FINAL_METRICS_PATH}")
     print(f"Saved: {CLASS_METRICS_PATH}")

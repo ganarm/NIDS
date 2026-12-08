@@ -377,6 +377,7 @@
     ));
     if (modelName === "XGBoost") {
       const rareClasses = (modelInfo.class_wise_metrics || [])
+        .filter((item) => item.Model === modelName)
         .filter((item) => Number(item.Support) <= 25)
         .sort((a, b) => Number(a.Support) - Number(b.Support));
       if (rareClasses.length) {
@@ -656,7 +657,7 @@
           ["Model", row.Model],
           ["Accuracy", formatAccuracy(row.Accuracy)],
           ["Macro F1", `${(Number(row["Macro F1"]) * 100).toFixed(2)}%`],
-          ["Classes", modelMetricCache.class_wise_metrics ? String(modelMetricCache.class_wise_metrics.length) : "N/A"],
+          ["Classes", modelMetricCache.class_wise_metrics ? String(new Set(modelMetricCache.class_wise_metrics.map((item) => item.Class)).size) : "N/A"],
         ].forEach(([label, value]) => {
           const item = node("div", "engine-row");
           item.append(node("span", "", label), node("strong", "", value));
@@ -704,12 +705,37 @@
         body.append(tr);
       });
 
+      renderClassReport("XGBoost");
+      laboratoryLoaded = true;
+    } catch (error) {
+      const row = node("tr");
+      const cell = node("td", "", error.message);
+      cell.colSpan = 5;
+      row.append(cell);
+      $("#model-metrics-body").replaceChildren(row);
+    }
+
+    function renderClassReport(modelName) {
       const grid = $("#class-metrics-grid");
+      const rows = (modelMetricCache?.class_wise_metrics || [])
+        .filter((row) => row.Model === modelName);
+      $("#class-report-model-name").textContent = modelName;
+      grid.setAttribute("aria-labelledby", modelName === "XGBoost" ? "class-tab-xgboost" : "class-tab-random-forest");
+      $$(".model-tab").forEach((tab) => {
+        const selected = tab.dataset.classModel === modelName;
+        tab.classList.toggle("active", selected);
+        tab.setAttribute("aria-selected", String(selected));
+        tab.tabIndex = selected ? 0 : -1;
+      });
       grid.replaceChildren();
-      (payload.class_wise_metrics || []).forEach((row) => {
+      if (!rows.length) {
+        grid.append(node("p", "class-report-empty", `${modelName} class-level results are not available in the saved evaluation report yet.`));
+        return;
+      }
+      rows.forEach((row) => {
         const card = node("article", "class-card");
         const heading = node("div");
-        heading.append(node("strong", "", row.Class), node("small", "", `${Number(row.Support).toLocaleString()} support`));
+        heading.append(node("strong", "", row.Class), node("small", "", `${Number(row.Support).toLocaleString()} test rows`));
         const scores = node("div", "class-scores");
         [["Precision", row.Precision], ["Recall", row.Recall], ["F1", row["F1-score"]]].forEach(([label, value]) => {
           const score = node("span", "", label);
@@ -719,14 +745,59 @@
         card.append(heading, scores);
         grid.append(card);
       });
-      laboratoryLoaded = true;
-    } catch (error) {
-      const row = node("tr");
-      const cell = node("td", "", error.message);
-      cell.colSpan = 5;
-      row.append(cell);
-      $("#model-metrics-body").replaceChildren(row);
     }
+
+    $$(".model-tab").forEach((tab) => {
+      tab.addEventListener("click", () => renderClassReport(tab.dataset.classModel));
+      tab.addEventListener("keydown", (event) => {
+        if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        const nextName = tab.dataset.classModel === "XGBoost" ? "Random Forest" : "XGBoost";
+        renderClassReport(nextName);
+        $(`[data-class-model="${nextName}"]`).focus();
+      });
+    });
+
+    $("#evaluation-report-card")?.addEventListener("click", (event) => {
+      if (event.target.closest("button")) return;
+      openLesson("metrics");
+    });
+    $("#evaluation-report-card")?.addEventListener("keydown", (event) => {
+      if ((event.key === "Enter" || event.key === " ") && !event.target.closest("button")) {
+        event.preventDefault();
+        openLesson("metrics");
+      }
+    });
+
+    const trainingSteps = $$(".training-step");
+    let trainingRunning = false;
+    $("#training-play")?.addEventListener("click", async (event) => {
+      if (trainingRunning) return;
+      trainingRunning = true;
+      const button = event.currentTarget;
+      button.disabled = true;
+      button.querySelector("span").textContent = "Playing walkthrough…";
+      trainingSteps.forEach((step) => step.classList.remove("active", "complete"));
+      const stageNames = [
+        "A stratified sample keeps the observed class proportions in view.",
+        "The held-out test split is kept separate from model fitting.",
+        "The fitted preprocessing pipeline fills missing values and scales numeric inputs.",
+        "Both saved classifiers learn from the training partition.",
+        "The experiment compares Macro F1 first, then accuracy.",
+      ];
+      const pause = window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 1000;
+      for (let index = 0; index < trainingSteps.length; index += 1) {
+        trainingSteps[index].classList.add("active");
+        $("#training-status").textContent = stageNames[index];
+        if (pause) await new Promise((resolve) => window.setTimeout(resolve, pause));
+        trainingSteps[index].classList.remove("active");
+        trainingSteps[index].classList.add("complete");
+      }
+      $("#training-status").textContent = "Walkthrough complete. No model was retrained.";
+      button.querySelector("span").textContent = "Replay training walkthrough";
+      button.disabled = false;
+      trainingRunning = false;
+    });
   }
 
   const modelSelect = $("#model-select");
@@ -777,26 +848,249 @@
     logOutput.scrollTop = logOutput.scrollHeight;
   }
 
+  const classColors = ["#6366f1","#10b981","#ef4444","#06b6d4","#f59e0b","#ec4899","#8b5cf6","#14b8a6","#f97316","#64748b","#22d3ee","#a855f7","#84cc16","#fb7185","#38bdf8"];
+
   function renderTrafficChart(counts) {
-    const entries = Object.entries(counts).filter(([label]) => label !== "BENIGN");
+    const entries = Object.entries(counts).filter(([, value]) => Number(value) > 0);
     const palette = chartPalette();
     if (trafficChart) trafficChart.destroy();
-    trafficChart = new Chart($("#traffic-chart"), {type:"pie",data:{labels:entries.map(([label])=>label),datasets:[{data:entries.map(([,value])=>value),backgroundColor:["#ef4444","#f97316","#eab308","#06b6d4","#8b5cf6","#ec4899","#14b8a6","#6366f1"],borderColor:palette.border,borderWidth:3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:"bottom",labels:{color:palette.legend,boxWidth:9,padding:10}}}}});
+    trafficChart = new Chart($("#traffic-chart"), {
+      type: "bar",
+      data: {
+        labels: entries.map(([label]) => label),
+        datasets: [{
+          label: "Predicted rows",
+          data: entries.map(([, value]) => Number(value)),
+          backgroundColor: entries.map((_, index) => classColors[index % classColors.length]),
+          borderRadius: 6,
+        }],
+      },
+      options: {
+        indexAxis: "y",
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: { legend: { display: false }, tooltip: { callbacks: { label: (context) => `${Number(context.raw).toLocaleString()} rows` } } },
+        scales: {
+          x: { beginAtZero: true, ticks: { color: palette.text, callback: (value) => Number(value).toLocaleString() }, grid: { color: palette.grid } },
+          y: { ticks: { color: palette.text, autoSkip: false }, grid: { display: false } },
+        },
+      },
+    });
+  }
+
+  function renderDistribution(counts, total) {
+    const body = $("#distribution-body");
+    body.replaceChildren();
+    Object.entries(counts).forEach(([label, count]) => {
+      const tr = node("tr");
+      const labelCell = node("td");
+      labelCell.append(node("span", `table-label ${label === "BENIGN" ? "benign" : "attack"}`, label));
+      tr.append(labelCell, node("td", "", Number(count).toLocaleString()), node("td", "", percent(count, total)));
+      body.append(tr);
+    });
+    const benign = Number(counts.BENIGN || 0);
+    $("#benign-share").textContent = `${percent(benign, total)} of all rows`;
+    $("#attack-share").textContent = `${percent(total - benign, total)} of all rows`;
   }
 
   function renderFlows(flows) {
     const body = $("#flows-body");
     body.replaceChildren();
+    $("#flows-empty").classList.toggle("hidden", flows.length > 0);
     flows.slice(0,5).forEach((flow) => {
       const attack = flow.predicted_label !== "BENIGN";
       const tr = node("tr");
+      tr.append(node("td", "", (Number(flow.row_index) + 1).toLocaleString()));
       tr.append(node("td", "", flow.destination_port ?? "N/A"));
       tr.append(node("td", "", flow.flow_duration == null ? "N/A" : Number(flow.flow_duration).toLocaleString()));
       const label = node("td");
       label.append(node("span", `table-label ${attack ? "attack" : "benign"}`, flow.predicted_label));
-      tr.append(label, node("td", "", `${(Number(flow.confidence) * 100).toFixed(1)}%`));
+      tr.append(
+        label,
+        node("td", "", `${(Number(flow.confidence) * 100).toFixed(1)}%`),
+        node("td", "", `${(Number(flow.suspicious_score) * 100).toFixed(1)}%`),
+      );
       body.append(tr);
     });
+  }
+
+  function renderProcessing(processing, total, modelName) {
+    const columns = processing || {};
+    const received = columns.columns_received || [];
+    const used = columns.features_used || [];
+    const excluded = columns.columns_excluded || [];
+    const chunkSize = Number(columns.chunk_size) || 0;
+    const chunkCount = chunkSize ? Math.ceil(total / chunkSize) : 1;
+    $("#processing-summary").textContent =
+      `Flask received ${received.length} CSV columns, selected ${used.length} trained features, and classified ${total.toLocaleString()} rows using ${modelName}.`;
+
+    const flow = $("#processing-flow");
+    flow.replaceChildren();
+    [
+      ["CSV columns received", `${received.length} columns`],
+      ["Non-model columns removed", excluded.length ? excluded.join(", ") : "None present"],
+      ["Trained features selected", `${used.length} numeric features in the model's saved order`],
+      ["Data prepared", "Infinite values become missing; median imputation fills gaps, then StandardScaler scales features"],
+      ["Rows sent through pipeline", `${chunkCount} chunk${chunkCount === 1 ? "" : "s"} · maximum ${chunkSize.toLocaleString()} rows per chunk`],
+      ["Prediction returned", `${total.toLocaleString()} class labels · ${modelName}`],
+    ].forEach(([title, detail], index) => {
+      const step = node("div", "processing-step");
+      step.append(node("span", "processing-step-number", String(index + 1).padStart(2, "0")), node("strong", "", title), node("small", "", detail));
+      flow.append(step);
+    });
+
+    const details = $("#processing-columns");
+    details.classList.add("processing-columns");
+    details.replaceChildren();
+    [
+      ["Columns found in your CSV", received],
+      ["Features used by the model", used],
+      ["Columns excluded from inference", excluded],
+    ].forEach(([title, values]) => {
+      const group = node("section", "processing-column-group");
+      group.append(node("h4", "", `${title} (${values.length})`));
+      const list = node("div", "processing-column-list");
+      values.forEach((value) => list.append(node("span", "processing-column-chip", value)));
+      group.append(list);
+      details.append(group);
+    });
+  }
+
+  const historyKey = "nids-classification-history-v1";
+
+  function readHistory() {
+    try {
+      const raw = localStorage.getItem(historyKey);
+      const entries = raw ? JSON.parse(raw) : [];
+      if (!Array.isArray(entries)) throw new Error("Saved history is not a list.");
+      return entries;
+    } catch (error) {
+      $("#history-status").textContent = `Could not read browser-local history: ${error.message}`;
+      return [];
+    }
+  }
+
+  function renderHistory() {
+    const container = $("#classification-history");
+    const entries = readHistory();
+    container.replaceChildren();
+    if (!entries.length) {
+      container.append(node("p", "history-empty", "No classifications saved in this browser yet."));
+      return;
+    }
+    entries.forEach((entry) => {
+      const item = node("article", "history-entry");
+      const date = new Date(entry.timestamp);
+      const time = Number.isNaN(date.getTime()) ? "Unknown date" : date.toLocaleString();
+      const results = entry.results && typeof entry.results === "object" ? Object.entries(entry.results) : [];
+      const modelNames = results.length
+        ? results.map(([name]) => name).join(" + ")
+        : Array.isArray(entry.models) ? entry.models.join(" + ") : String(entry.model || "Unknown model");
+      item.append(node("strong", "", `${Number(entry.row_count).toLocaleString()} row${Number(entry.row_count) === 1 ? "" : "s"}`));
+      item.append(node("small", "", `${time} · ${modelNames}`));
+      if (results.length) {
+        results.forEach(([name, result]) => {
+          item.append(node("span", "", `${name}: ${Number(result.benign_count).toLocaleString()} BENIGN · ${Number(result.attack_count).toLocaleString()} predicted non-BENIGN`));
+        });
+      } else {
+        item.append(node("span", "", `${Number(entry.attack_count || 0).toLocaleString()} predicted non-BENIGN`));
+      }
+      container.append(item);
+    });
+  }
+
+  function saveHistory(payloads) {
+    const results = Object.fromEntries(payloads.map((payload) => {
+      const counts = payload.counts || {};
+      return [payload.model_name, {
+        row_count: Number(payload.row_count),
+        benign_count: Number(counts.BENIGN || 0),
+        attack_count: Number(payload.row_count) - Number(counts.BENIGN || 0),
+        counts,
+      }];
+    }));
+    const payload = payloads[0];
+    const entry = {
+      timestamp: new Date().toISOString(),
+      row_count: Number(payload.row_count),
+      results,
+    };
+    try {
+      const entries = readHistory();
+      entries.unshift(entry);
+      localStorage.setItem(historyKey, JSON.stringify(entries.slice(0, 10)));
+      $("#history-status").textContent = "Saved locally in this browser. No CSV or individual flow values were stored.";
+      renderHistory();
+    } catch (error) {
+      $("#history-status").textContent = `Classification succeeded, but browser-local history could not be saved: ${error.message}`;
+    }
+  }
+
+  $("#clear-history")?.addEventListener("click", () => {
+    try {
+      localStorage.removeItem(historyKey);
+      $("#history-status").textContent = "Browser-local history cleared.";
+      renderHistory();
+    } catch (error) {
+      $("#history-status").textContent = `Could not clear browser-local history: ${error.message}`;
+    }
+  });
+
+  function renderComparison(randomForest, xgboost) {
+    const card = $("#comparison-results");
+    card.classList.remove("hidden");
+    const total = Number(randomForest.row_count);
+    const rfAttack = total - Number(randomForest.counts.BENIGN || 0);
+    const xgbAttack = total - Number(xgboost.counts.BENIGN || 0);
+    $("#comparison-summary").replaceChildren(
+      node("p", "", `Random Forest: ${rfAttack.toLocaleString()} predicted non-BENIGN · XGBoost: ${xgbAttack.toLocaleString()} predicted non-BENIGN.`),
+      node("p", "", "Both models processed the same uploaded file. Without trusted labels, these differences compare outputs only—not which model is more accurate."),
+    );
+    const body = $("#comparison-body");
+    body.replaceChildren();
+    const labels = [...new Set([...Object.keys(randomForest.counts || {}), ...Object.keys(xgboost.counts || {})])];
+    labels.forEach((label) => {
+      const rfCount = Number(randomForest.counts[label] || 0);
+      const xgbCount = Number(xgboost.counts[label] || 0);
+      const row = node("tr");
+      row.append(node("td", "", label), node("td", "", rfCount.toLocaleString()), node("td", "", xgbCount.toLocaleString()), node("td", "", (rfCount - xgbCount).toLocaleString()));
+      body.append(row);
+    });
+
+    const flowBody = $("#comparison-flows-body");
+    flowBody.replaceChildren();
+    const rfFlows = new Map((randomForest.top_suspicious_flows || []).map((flow) => [Number(flow.row_index), flow]));
+    const xgbFlows = new Map((xgboost.top_suspicious_flows || []).map((flow) => [Number(flow.row_index), flow]));
+    [...new Set([...rfFlows.keys(), ...xgbFlows.keys()])].sort((a, b) => a - b).forEach((rowIndex) => {
+      const rfFlow = rfFlows.get(rowIndex);
+      const xgbFlow = xgbFlows.get(rowIndex);
+      const tr = node("tr");
+      tr.append(
+        node("td", "", (rowIndex + 1).toLocaleString()),
+        node("td", "", rfFlow?.predicted_label || "Not in RF top five"),
+        node("td", "", xgbFlow?.predicted_label || "Not in XGBoost top five"),
+        node("td", "", [rfFlow && "Random Forest", xgbFlow && "XGBoost"].filter(Boolean).join(" + ")),
+      );
+      flowBody.append(tr);
+    });
+  }
+
+  function displayAnalysis(payload, modelName) {
+    const counts = payload.counts || {};
+    const total = Number(payload.row_count || 0);
+    const benign = Number(counts.BENIGN || 0);
+    $("#api-response-status").textContent = `Flask returned ${total.toLocaleString()} row results using ${payload.model_name || modelName}. The logs below are the API response.`;
+    $("#result-title").textContent = `Classified ${total.toLocaleString()} row${total === 1 ? "" : "s"}`;
+    $("#result-subtitle").textContent = "Each label is the model's prediction for a CSV row—not a confirmed security verdict.";
+    $("#result-model-badge").textContent = payload.model_name || modelName;
+    $("#total-flows").textContent = total.toLocaleString();
+    $("#benign-flows").textContent = benign.toLocaleString();
+    $("#attack-flows").textContent = (total - benign).toLocaleString();
+    renderDistribution(counts, total);
+    renderTrafficChart(counts);
+    renderFlows(payload.top_suspicious_flows || []);
+    renderProcessing(payload.processing, total, payload.model_name || modelName);
+    $("#analysis-results").classList.remove("hidden");
   }
 
   function explainAnalysisError(message) {
@@ -818,59 +1112,128 @@
     return message;
   }
 
-  form?.addEventListener("submit", async (event) => {
-    event.preventDefault();
-    if (!selectedFile) return;
-    const modelType = modelSelect.value;
-    const modelName = modelType === "random_forest" ? "Random Forest" : "XGBoost";
+  async function requestAnalysis(file, modelType) {
     const body = new FormData();
-    body.append("file", selectedFile);
+    body.append("file", file);
     body.append("model_type", modelType);
+    const response = await fetch("/api/v1/analyze", { method: "POST", body });
+    let payload;
+    try {
+      payload = await response.json();
+    } catch (_) {
+      throw new Error("Flask responded, but the response body was not valid JSON.");
+    }
+    if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`);
+    return payload;
+  }
 
+  async function runInference(file, modelType, compareModels, button) {
+    const modelName = modelType === "random_forest" ? "Random Forest" : "XGBoost";
     terminal.classList.remove("hidden");
     logLines.replaceChildren();
     $("#analysis-results").classList.add("hidden");
+    $("#comparison-results").classList.add("hidden");
+    $("#comparison-body").replaceChildren();
+    $("#comparison-flows-body").replaceChildren();
     $("#error-message").classList.add("hidden");
-    analyzeButton.disabled = true;
-    $("#api-response-status").textContent = `Request sent for ${modelName}; waiting for Flask to finish and return its response.`;
-    let responseReceived = false;
-    let responseParsed = false;
+    button.disabled = true;
+    $("#api-response-status").textContent = `Sending the CSV to Flask for ${modelName}. This request returns when inference is complete.`;
+    let primaryPayload;
 
     try {
-      const response = await fetch("/api/v1/analyze", {method:"POST",body});
-      responseReceived = true;
-      const payload = await response.json();
-      responseParsed = true;
-      if (!response.ok) {
-        $("#api-response-status").textContent = `Flask returned an error (HTTP ${response.status}). No success logs were returned.`;
-        throw new Error(payload.error || `Request failed (${response.status})`);
-      }
-      (payload.logs || []).forEach(appendLog);
-
-      const counts = payload.counts || {};
-      const total = Number(payload.row_count || 0);
-      const benign = Number(counts.BENIGN || 0);
-      $("#api-response-status").textContent = `Flask returned ${total.toLocaleString()} row results using ${payload.model_name || modelName}. The logs below are the API response.`;
-      $("#total-flows").textContent = total.toLocaleString();
-      $("#benign-flows").textContent = benign.toLocaleString();
-      $("#attack-flows").textContent = (total-benign).toLocaleString();
-      renderTrafficChart(counts);
-      renderFlows(payload.top_suspicious_flows || []);
-      $("#analysis-results").classList.remove("hidden");
-      $("#analysis-results").scrollIntoView({behavior:"smooth",block:"start"});
+      primaryPayload = await requestAnalysis(file, modelType);
+      (primaryPayload.logs || []).forEach(appendLog);
+      displayAnalysis(primaryPayload, modelName);
     } catch (error) {
-      if (!responseReceived) {
-        $("#api-response-status").textContent = "The browser did not receive an API response. Check that the Flask server is reachable, then try again.";
-      } else if (!responseParsed) {
-        $("#api-response-status").textContent = "Flask responded, but the response body was not valid JSON.";
-      }
-      const friendlyMessage = explainAnalysisError(error.message);
-      $("#error-message").textContent = friendlyMessage;
+      $("#api-response-status").textContent = "The selected-model analysis did not complete successfully.";
+      $("#error-message").textContent = explainAnalysisError(error.message);
       $("#error-message").classList.remove("hidden");
-    } finally {
-      analyzeButton.disabled = !selectedFile;
+      button.disabled = button === analyzeButton ? !selectedFile : false;
+      return;
     }
+
+    const resultPayloads = [primaryPayload];
+    if (compareModels) {
+      const otherType = modelType === "random_forest" ? "xgboost" : "random_forest";
+      const otherName = otherType === "random_forest" ? "Random Forest" : "XGBoost";
+      $("#comparison-results").classList.remove("hidden");
+      $("#comparison-summary").replaceChildren(node("p", "", `The selected-model result is ready. Sending the same CSV to ${otherName} for comparison…`));
+      try {
+        const otherPayload = await requestAnalysis(file, otherType);
+        const randomForest = modelType === "random_forest" ? primaryPayload : otherPayload;
+        const xgboost = modelType === "xgboost" ? primaryPayload : otherPayload;
+        renderComparison(randomForest, xgboost);
+        resultPayloads.push(otherPayload);
+        $("#api-response-status").textContent = `Both Flask inference requests completed. The results compare predicted labels; there is no ground-truth accuracy score for an unlabeled upload.`;
+      } catch (error) {
+        $("#comparison-summary").replaceChildren(
+          node("p", "comparison-error", `The selected model finished, but ${otherName} comparison failed: ${explainAnalysisError(error.message)}`),
+        );
+      }
+    }
+
+    saveHistory(resultPayloads);
+    $("#analysis-results").scrollIntoView({ behavior: "smooth", block: "start" });
+    button.disabled = button === analyzeButton ? !selectedFile : false;
+  }
+
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    if (!selectedFile) return;
+    await runInference(selectedFile, modelSelect.value, $("#compare-models").checked, analyzeButton);
   });
+
+  async function loadSingleFlowForm() {
+    try {
+      const metadata = await getDatasetInfo();
+      const container = $("#single-flow-fields");
+      container.replaceChildren();
+      (metadata.used_features || []).forEach((group, groupIndex) => {
+        const section = node("fieldset", "single-flow-group");
+        section.append(node("legend", "", `${group.category} · ${group.features.length} measurements`));
+        const grid = node("div", "single-flow-grid");
+        group.features.forEach((feature, featureIndex) => {
+          const label = node("label", "single-flow-field");
+          label.append(node("span", "", feature));
+          const input = node("input", "single-flow-input");
+          input.type = "number";
+          input.step = "any";
+          input.required = true;
+          input.name = feature;
+          input.autocomplete = "off";
+          input.id = `single-flow-${groupIndex}-${featureIndex}`;
+          label.htmlFor = input.id;
+          label.append(input);
+          grid.append(label);
+        });
+        section.append(grid);
+        container.append(section);
+      });
+      $("#single-flow-submit").disabled = false;
+    } catch (error) {
+      $("#single-flow-fields").replaceChildren(node("p", "single-flow-error", `Could not load the model's feature list: ${error.message}`));
+    }
+  }
+
+  $("#single-flow-form")?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const singleForm = event.currentTarget;
+    if (!singleForm.reportValidity()) return;
+    const inputs = [...singleForm.querySelectorAll("input[name]")];
+    const headers = inputs.map((input) => input.name);
+    const values = inputs.map((input) => {
+      const value = Number(input.value);
+      if (!Number.isFinite(value)) throw new Error(`Enter a finite number for ${input.name}.`);
+      return String(value);
+    });
+    const escapeCell = (value) => `"${String(value).replaceAll('"', '""')}"`;
+    const csv = `${headers.map(escapeCell).join(",")}\r\n${values.map(escapeCell).join(",")}\r\n`;
+    const file = new File([csv], "single-flow.csv", { type: "text/csv" });
+    await runInference(file, modelSelect.value, $("#compare-models").checked, $("#single-flow-submit"));
+  });
+
+  loadSingleFlowForm();
+  renderHistory();
 
   async function checkApiStatus() {
     try {
