@@ -109,7 +109,24 @@
             <article class="glass-card p-5 sm:p-6">
               <form id="upload-form">
                 <input id="file-input" type="file" accept=".csv,text/csv" hidden>
-                <div class="mb-5 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between"><div><label for="model-select" class="mb-2 block text-xs font-bold uppercase tracking-[0.14em] text-slate-500">Inference Engine</label><select id="model-select" class="premium-select"><option value="xgboost">XGBoost (Recommended)</option><option value="random_forest">Random Forest</option></select><label class="compare-toggle mt-3"><input id="compare-models" type="checkbox"><span>Compare both models on this CSV</span></label></div><div class="flex items-center gap-2 text-xs text-slate-500"><i data-lucide="lock-keyhole" class="h-4 w-4 text-emerald-400"></i>Uploaded traffic is processed in memory</div></div>
+                <div class="model-controls">
+                  <div class="model-select-field">
+                    <label for="model-select">Inference engine</label>
+                    <div class="model-select-wrap">
+                      <i data-lucide="cpu" aria-hidden="true"></i>
+                      <select id="model-select" class="premium-select">
+                        <option value="xgboost">XGBoost (Recommended)</option>
+                        <option value="random_forest">Random Forest</option>
+                      </select>
+                    </div>
+                  </div>
+                  <label class="compare-card" for="compare-models">
+                    <input id="compare-models" type="checkbox">
+                    <span class="compare-switch" aria-hidden="true"></span>
+                    <span class="compare-copy"><strong>Compare both models</strong><small>Run the same CSV through each model</small></span>
+                  </label>
+                </div>
+                <p class="upload-privacy-note"><i data-lucide="lock-keyhole" aria-hidden="true"></i><span>Your uploaded traffic is processed in memory and is not saved.</span></p>
                 <button id="drop-zone" type="button" class="upload-zone"><span class="upload-icon"><i data-lucide="cloud-upload" class="h-7 w-7"></i></span><strong id="file-name">Drop a CIC-IDS2017 CSV here</strong><span>or select a file from your computer</span></button>
                 <button id="analyze-button" type="submit" disabled class="primary-cta mt-5 w-full sm:w-auto"><i data-lucide="scan-search" class="h-4 w-4"></i>Run Inference</button>
               </form>
