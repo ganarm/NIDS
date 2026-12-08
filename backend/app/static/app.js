@@ -4,6 +4,10 @@
   let distributionChart, trafficChart, modelChart;
   let datasetLoaded = false;
   let laboratoryLoaded = false;
+  let datasetStatsCache = null;
+  let datasetInfoCache = null;
+  let modelInfoCache = null;
+  let lessonRequestId = 0;
 
   function isDark() { return document.documentElement.classList.contains("dark"); }
 
@@ -87,14 +91,223 @@
     return payload;
   }
 
+  function getDatasetStats() {
+    if (!datasetStatsCache) {
+      return fetchJson("/api/v1/dataset-stats").then((data) => {
+        datasetStatsCache = data;
+        return data;
+      });
+    }
+    return Promise.resolve(datasetStatsCache);
+  }
+
+  function getDatasetInfo() {
+    if (!datasetInfoCache) {
+      return fetchJson("/api/v1/dataset-info").then((data) => {
+        datasetInfoCache = data;
+        return data;
+      });
+    }
+    return Promise.resolve(datasetInfoCache);
+  }
+
+  function getModelInfo() {
+    if (!modelInfoCache) {
+      return fetchJson("/api/v1/model-info").then((data) => {
+        modelInfoCache = data;
+        return data;
+      });
+    }
+    return Promise.resolve(modelInfoCache);
+  }
+
+  function node(tag, className = "", text = "") {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (text !== "") element.textContent = String(text);
+    return element;
+  }
+
+  function section(title, text, className = "") {
+    const block = node("section", `learning-section ${className}`.trim());
+    block.append(node("h3", "learning-subtitle", title), node("p", "learning-copy", text));
+    return block;
+  }
+
+  function callout(title, text, tone = "indigo") {
+    const block = node("aside", `learning-callout ${tone}`);
+    block.append(node("strong", "", title), node("p", "", text));
+    return block;
+  }
+
+  function list(items, className = "learning-list") {
+    const result = node("ul", className);
+    items.forEach((item) => {
+      const entry = node("li");
+      if (typeof item === "string") {
+        entry.textContent = item;
+      } else {
+        entry.append(node("strong", "", item.name), document.createTextNode(` — ${item.reason}`));
+      }
+      result.append(entry);
+    });
+    return result;
+  }
+
+  function codeCard(label, code) {
+    const card = node("section", "learning-code-card");
+    const header = node("div", "learning-code-header");
+    header.append(node("span", "", label));
+    const copy = node("button", "copy-code", "Copy code");
+    copy.type = "button";
+    copy.dataset.copyCode = "true";
+    header.append(copy);
+    const pre = node("pre", "learning-code");
+    pre.append(node("code", "", code));
+    card.append(header, pre);
+    return card;
+  }
+
+  function statPill(label, value) {
+    const item = node("div", "learning-stat");
+    item.append(node("span", "", label), node("strong", "", value));
+    return item;
+  }
+
+  function percent(value, total) {
+    return total > 0 ? `${((Number(value) / total) * 100).toFixed(2)}%` : "0.00%";
+  }
+
+  function featureMeaning(name, category) {
+    const normalized = name.toLowerCase();
+    if (name === "Destination Port") return "The numbered network service door the flow is talking to.";
+    if (name === "Flow Duration") return "How long this measured conversation lasted; the source dataset defines the unit.";
+    if (normalized.includes("iat")) return "A measurement of the time gaps between packets or flow events; the suffix says which summary is recorded.";
+    if (normalized.includes("bytes/s")) return "How many bytes were recorded per second for this flow.";
+    if (normalized.includes("packets/s")) return "How many packets were recorded per second for this direction or flow.";
+    if (normalized.includes("packet length") || normalized.includes("segment size") || normalized.includes("length")) {
+      return "A measurement of packet or header size; words such as mean, max, min, and std describe how it is summarized.";
+    }
+    if (normalized.includes("flag") || normalized.includes("psh") || normalized.includes("urg")) {
+      return "A count of a TCP control flag seen in the flow. Flags are small markers used while network connections communicate.";
+    }
+    if (normalized.includes("active")) return "A summary of periods when packets were actively moving in the flow.";
+    if (normalized.includes("idle")) return "A summary of quiet gaps when the flow had little or no packet activity.";
+    if (normalized.includes("subflow")) return "A packet or byte total recorded for a sub-part of the larger flow.";
+    if (normalized.includes("win_bytes")) return "The initial TCP window-size value recorded for this direction of the connection.";
+    if (normalized.includes("bulk")) return "A measurement of grouped or repeated traffic in this direction; the suffix says whether it counts bytes, packets, or rate.";
+    if (normalized.includes("header")) return "The number or size of bytes in packet headers for this direction.";
+    if (normalized.includes("variance")) return "How spread out the measured packet sizes are.";
+    if (normalized.includes("mean")) return "The average value of the named packet or flow measurement.";
+    if (normalized.includes("std")) return "How much the named measurement typically varies around its average.";
+    if (normalized.includes("max")) return "The largest recorded value for the named measurement.";
+    if (normalized.includes("min")) return "The smallest recorded value for the named measurement.";
+    if (normalized.startsWith("total ")) return "A total count or amount for the named traffic measurement.";
+    return `A numeric traffic measurement grouped under ${category}. The exact name tells which direction or summary it describes.`;
+  }
+
+  function sampleTable(rows) {
+    const wrapper = node("div", "learning-table-wrap");
+    const table = node("table", "learning-table");
+    const headers = ["Destination Port", "Flow Duration", "Fwd Packet Length Mean", "Flow Bytes/s", "Label"];
+    const thead = node("thead");
+    const headerRow = node("tr");
+    headers.forEach((name) => headerRow.append(node("th", "", name)));
+    thead.append(headerRow);
+    const tbody = node("tbody");
+    rows.forEach((row) => {
+      const tr = node("tr");
+      headers.forEach((name) => tr.append(node("td", "", row[name] ?? "Not included in this preview")));
+      tbody.append(tr);
+    });
+    table.append(thead, tbody);
+    wrapper.append(table);
+    return wrapper;
+  }
+
+  function classDistributionList(stats) {
+    const total = Number(stats.total_records);
+    const entries = Object.entries(stats.class_distribution || {}).sort((a, b) => b[1] - a[1]);
+    const largest = Math.max(1, ...entries.map(([, count]) => Number(count)));
+    const chart = node("div", "learning-bars");
+    entries.forEach(([label, count]) => {
+      const row = node("div", "learning-bar-row");
+      const header = node("div", "learning-bar-label");
+      header.append(node("strong", "", label), node("span", "", `${Number(count).toLocaleString()} · ${percent(count, total)}`));
+      const track = node("div", "learning-bar-track");
+      const bar = node("span", "learning-bar-fill");
+      bar.style.width = `${Math.max(Number(count) ? 2 : 0, (Number(count) / largest) * 100)}%`;
+      bar.setAttribute("aria-label", `${label}: ${Number(count).toLocaleString()} records, ${percent(count, total)}`);
+      track.append(bar);
+      row.append(header, track);
+      chart.append(row);
+    });
+    return chart;
+  }
+
+  function makeFeatureDictionary(metadata) {
+    const wrapper = node("div", "feature-dictionary");
+    const searchLabel = node("label", "learning-label", "Search all model inputs");
+    const search = node("input", "learning-search");
+    search.type = "search";
+    search.placeholder = "Try “port”, “duration”, or “flag”";
+    search.dataset.featureSearch = "true";
+    search.setAttribute("aria-label", "Search the 77 model features");
+    searchLabel.append(search);
+    wrapper.append(searchLabel);
+    (metadata.used_features || []).forEach((group) => {
+      const groupPanel = node("section", "feature-group");
+      groupPanel.dataset.featureGroup = "true";
+      const heading = node("h4", "feature-group-title", `${group.category} · ${group.features.length}`);
+      const grid = node("div", "feature-grid");
+      group.features.forEach((name) => {
+        const card = node("article", "feature-item");
+        card.dataset.featureName = name.toLowerCase();
+        card.append(node("strong", "", name), node("p", "", featureMeaning(name, group.category)));
+        grid.append(card);
+      });
+      groupPanel.append(heading, grid);
+      wrapper.append(groupPanel);
+    });
+    return wrapper;
+  }
+
+  function renderSampleRows(rows, query = "") {
+    const body = $("#preview-body");
+    body.replaceChildren();
+    const terms = query.toLowerCase().trim();
+    const visibleRows = rows.filter((row) => !terms || Object.values(row).some((value) => String(value).toLowerCase().includes(terms)));
+    visibleRows.forEach((row) => {
+      const tr = node("tr");
+      ["Destination Port", "Flow Duration", "Fwd Packet Length Mean", "Flow Bytes/s"].forEach((name) => {
+        tr.append(node("td", "", row[name] ?? "N/A"));
+      });
+      const labelCell = node("td");
+      labelCell.append(node("span", "table-label", row.Label ?? "N/A"));
+      tr.append(labelCell);
+      body.append(tr);
+    });
+    if (!visibleRows.length) {
+      const tr = node("tr");
+      const cell = node("td", "", "No matching rows in this five-row preview.");
+      cell.colSpan = 5;
+      tr.append(cell);
+      body.append(tr);
+    }
+  }
+
+  $("#sample-search")?.addEventListener("input", (event) => {
+    if (datasetStatsCache) renderSampleRows(datasetStatsCache.first_rows || [], event.target.value);
+  });
+
   async function loadDatasetExplorer() {
     if (datasetLoaded) return;
     try {
-      const stats = await fetchJson("/api/v1/dataset-stats");
+      const stats = await getDatasetStats();
       $("#dataset-records").textContent = Number(stats.total_records).toLocaleString();
       $("#dataset-features").textContent = Number(stats.total_features).toLocaleString();
       $("#dataset-classes").textContent = Number(stats.class_count).toLocaleString();
-      $("#dataset-updated").textContent = "500k stratified sample";
+      $("#dataset-updated").textContent = `${Number(stats.full_dataset_records).toLocaleString()} original rows`;
 
       const entries = Object.entries(stats.class_distribution || {}).sort((a, b) => b[1] - a[1]);
       const palette = chartPalette();
@@ -106,18 +319,320 @@
         options: { responsive:true, maintainAspectRatio:false, cutout:"58%", plugins:{legend:{position:"bottom",labels:{color:palette.legend,boxWidth:9,padding:9,font:{family:"Plus Jakarta Sans",size:10}}}} }
       });
 
-      const previewBody = $("#preview-body");
-      previewBody.replaceChildren();
-      (stats.first_rows || []).forEach((row) => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `<td>${row["Destination Port"] ?? "N/A"}</td><td>${row["Flow Duration"] ?? "N/A"}</td><td>${row["Fwd Packet Length Mean"] ?? "N/A"}</td><td>${row["Flow Bytes/s"] ?? "N/A"}</td><td><span class="table-label">${row.Label ?? "N/A"}</span></td>`;
-        previewBody.append(tr);
-      });
+      renderSampleRows(stats.first_rows || [], $("#sample-search")?.value || "");
       datasetLoaded = true;
     } catch (error) {
       $("#dataset-updated").textContent = error.message;
     }
   }
+
+  const learningDialog = $("#learning-dialog");
+  const learningContent = $("#learning-content");
+  const lessonTitles = {
+    "raw-csv": ["Architecture · Step 1", "What is inside a network CSV?"],
+    preprocessing: ["Architecture · Step 2", "Clean and prepare the measurements"],
+    xgboost: ["Architecture · Step 3", "How the XGBoost engine learns"],
+    shap: ["Architecture · Step 4", "How SHAP helps explain a model"],
+    flask: ["Architecture · Step 5", "How Flask connects the model to this page"],
+    dataset: ["Dataset Explorer", "Meet the data and its features"],
+    cli: ["Behind the scenes", "The real data and model workflow"],
+    "random-forest": ["Model Laboratory · Random Forest", "A committee of decision trees"],
+    "xgboost-model": ["Model Laboratory · XGBoost", "A sequence of trees that learns from errors"],
+    metrics: ["Model Laboratory · Metrics", "What do these scores tell us?"],
+  };
+
+  function addFeatureMetadata(container, metadata) {
+    const droppedTitle = node("h3", "learning-subtitle mt-6", `${(metadata.dropped_features || []).length} columns left out before training`);
+    container.append(droppedTitle);
+    container.append(list(metadata.dropped_features || []));
+  }
+
+  function explainModelMetrics(container, modelInfo, modelName) {
+    const row = (modelInfo.final_metrics || []).find((item) => item.Model === modelName);
+    if (!row) {
+      container.append(callout("Metrics unavailable", `The saved report does not include ${modelName}.`, "amber"));
+      return;
+    }
+
+    const scores = node("div", "learning-stats-grid");
+    [
+      ["Accuracy", Number(row.Accuracy)],
+      ["Precision", Number(row.Precision)],
+      ["Recall", Number(row.Recall)],
+      ["Macro F1", Number(row["Macro F1"])],
+      ["Weighted F1", Number(row["Weighted F1"])],
+    ].forEach(([name, value]) => scores.append(statPill(name, `${(value * 100).toFixed(2)}%`)));
+    container.append(node("h3", "learning-subtitle", `${modelName} · measured evaluation results`), scores);
+    container.append(list([
+      "Accuracy: the share of all test flows assigned the correct label.",
+      "Precision: when the model predicts a particular class, how often that prediction is correct (averaged equally across classes in this report).",
+      "Recall: how many real examples of each class the model finds (averaged across classes here).",
+      "Macro F1: combines precision and recall for each class, then gives every class equal weight.",
+      "Weighted F1: combines the class scores while giving larger test classes more influence.",
+    ]));
+    container.append(callout(
+      "Why Accuracy can look higher than Macro F1",
+      "BENIGN flows are much more common than several attack types. Accuracy is dominated by common rows, while Macro F1 gives rare classes the same importance as common ones.",
+      "amber",
+    ));
+    if (modelName === "XGBoost") {
+      const rareClasses = (modelInfo.class_wise_metrics || [])
+        .filter((item) => Number(item.Support) <= 25)
+        .sort((a, b) => Number(a.Support) - Number(b.Support));
+      if (rareClasses.length) {
+        container.append(section("Rare classes in the saved XGBoost test report", "These are the actual test-row supports from the checked-in class-wise report:"));
+        container.append(list(rareClasses.map((item) => ({
+          name: item.Class,
+          reason: `${Number(item.Support).toLocaleString()} test examples; F1 ${(Number(item["F1-score"]) * 100).toFixed(1)}%.${Number(item.Support) === 0 ? " No true examples of this class were present in the test split." : ""}`,
+        }))));
+        container.append(callout("Read zero support carefully", "A test class with zero true examples cannot measure how well the model detects that class. A zero score for that class is not evidence that the model missed a test example.", "amber"));
+      }
+    }
+  }
+
+  async function renderLesson(key, content) {
+    if (key === "raw-csv") {
+      const stats = await getDatasetStats();
+      content.append(
+        section("Think of a row as one recorded conversation", `A network flow is a summary of traffic between endpoints. Each row has numeric measurements such as packet sizes, timing, and port. The labeled training data has ${Number(stats.total_features).toLocaleString()} model input features plus a Label that says what kind of traffic it was.`),
+        node("div", "learning-stats-grid", ""),
+      );
+      const pills = content.querySelector(".learning-stats-grid");
+      pills.append(statPill("Original labeled rows", Number(stats.full_dataset_records).toLocaleString()));
+      pills.append(statPill("Training sample", Number(stats.total_records).toLocaleString()));
+      pills.append(statPill("Model features", Number(stats.total_features).toLocaleString()));
+      content.append(section("A real preview from the checked-in statistics", "These are the first five saved sample rows. This compact preview contains selected columns, not every one of the 77 model inputs."));
+      content.append(sampleTable(stats.first_rows || []));
+      content.append(codeCard("A CSV shape (real column names; row values shown above)", "Destination Port,Flow Duration,Fwd Packet Length Mean,Flow Bytes/s,Label"));
+      return;
+    }
+
+    if (key === "preprocessing") {
+      const metadata = await getDatasetInfo();
+      content.append(
+        section("Why prepare the data first?", "The saved model was trained on numeric traffic measurements. Preparation handles impossible infinite values, fills missing measurements, and scales columns so values with very different sizes are easier to work with."),
+        callout("Data leakage, in simple words", "Imagine giving a student the answer key instead of the questions. IP addresses, timestamps, and unique flow IDs can reveal identities or collection timing rather than reusable traffic behavior. Removing them helps the model learn the traffic measurements instead.", "amber"),
+        list(metadata.dropped_features || []),
+        codeCard("Preprocessing steps from the training pipeline", `frame[feature_columns] = frame[feature_columns].replace([np.inf, -np.inf], np.nan)\n\nnumerical_pipeline = Pipeline(steps=[\n    ("imputer", SimpleImputer(strategy="median")),\n    ("scaler", StandardScaler()),\n])\npreprocessor = ColumnTransformer(\n    transformers=[("numerical", numerical_pipeline, feature_columns)],\n    remainder="drop",\n)`),
+        callout("Median means the middle value", "For each feature, the imputer fills a missing number with that feature's median from the training data. StandardScaler then centers and rescales the numeric columns.", "emerald"),
+      );
+      return;
+    }
+
+    if (key === "xgboost" || key === "xgboost-model") {
+      const metrics = await getModelInfo();
+      const classCount = (metrics.class_wise_metrics || []).length;
+      content.append(
+        section("A careful tree-building sequence", "XGBoost combines decision trees. Later trees learn patterns that help correct earlier errors. Think of a relay where each runner uses what the previous runners learned—but the actual process is mathematical optimization, not people voting."),
+        codeCard("Project XGBoost settings and balanced training", `xgb_params = {\n    "n_estimators": 100,\n    "max_depth": 6,\n    "learning_rate": 0.1,\n    "subsample": 0.8,\n    "colsample_bytree": 0.8,\n    "objective": "multi:softprob",\n    "num_class": class_count,\n    "eval_metric": "mlogloss",\n    "tree_method": "hist",\n    "random_state": 42,\n    "n_jobs": -1,\n}\n\nsample_weights = compute_sample_weight(class_weight="balanced", y=y_train)\nmodel.fit(x_train, y_train, classifier__sample_weight=sample_weights)`),
+        list([
+          "100 trees are added during training; each tree can have at most 6 levels.",
+          "Learning rate 0.1 makes each update smaller and more gradual.",
+          "Each tree uses a random 80% sample of rows and 80% of features (subsample and colsample_bytree).",
+          `multi:softprob produces scores for the ${classCount} traffic classes.`,
+          "mlogloss measures multiclass probability error during training; hist builds trees with histogram-based splits.",
+          "random_state=42 makes randomized choices repeatable; n_jobs=-1 allows parallel work across available cores.",
+          "Balanced sample weights give under-represented training classes more influence.",
+        ]),
+      );
+      explainModelMetrics(content, metrics, "XGBoost");
+      content.append(codeCard("The trained pipeline predicts test rows; the API uses class probabilities", `predictions = model.predict(x_test)\n\n# API inference uses the fitted preprocessor and classifier:\nfeatures = model.named_steps["preprocessor"].transform(feature_chunk)\nprobabilities = model.named_steps["classifier"].predict_proba(features)`));
+      content.append(section("Which model does the dashboard use?", "XGBoost is selected by default in Traffic Analysis. The model dropdown lets you choose Random Forest instead; Flask uses that selection for this uploaded file."));
+      content.append(codeCard("The API's model selection default", `model_type = request.form.get("model_type", "xgboost").strip().lower()\n\nmodel_keys = {\n    "xgboost": ("nids_model_state", "XGBoost"),\n    "random_forest": ("nids_random_forest_state", "Random Forest"),\n}`));
+      return;
+    }
+
+    if (key === "random-forest") {
+      const metrics = await getModelInfo();
+      content.append(
+        section("A committee of decision trees", "A decision tree asks a sequence of questions about a flow. Random Forest trains many trees and combines their votes. A single unusual tree is less likely to decide the result by itself."),
+        codeCard("Random Forest settings from the project", `rf_params = {\n    "n_estimators": 100,\n    "max_depth": None,\n    "max_features": "sqrt",\n    "min_samples_split": 2,\n    "min_samples_leaf": 1,\n    "class_weight": "balanced",\n    "random_state": 42,\n    "n_jobs": -1,\n}\nmodel = RandomForestClassifier(**rf_params)`),
+        list([
+          "100 trees contribute to the committee's prediction.",
+          "sqrt means each split considers a randomly selected square-root-sized group of features.",
+          "No maximum depth is imposed by this setting; splits stop under the estimator's other rules.",
+          "A branch needs at least 2 samples to split, and a final leaf needs at least 1 sample.",
+          "Balanced class weights give rare training labels more weight.",
+          "random_state=42 makes randomized choices repeatable; n_jobs=-1 allows parallel work across available cores.",
+        ]),
+      );
+      explainModelMetrics(content, metrics, "Random Forest");
+      content.append(section("Try it in the dashboard", "Open Traffic Analysis and choose Random Forest from the model selector. The same validated CSV format is sent to Flask, which then runs this saved model pipeline."));
+      return;
+    }
+
+    if (key === "metrics") {
+      const metrics = await getModelInfo();
+      content.append(
+        section("The report measures different kinds of correctness", "These scores come from the saved model evaluation report. They describe the recorded test split, not a guarantee about future network traffic."),
+        callout("Model selection used Macro F1 first", "The training code compares the pair (Macro F1, Accuracy). XGBoost is saved as the best model because it has the higher Macro F1 in this report; accuracy breaks a tie.", "indigo"),
+      );
+      ["XGBoost", "Random Forest"].forEach((name) => explainModelMetrics(content, metrics, name));
+      return;
+    }
+
+    if (key === "shap") {
+      content.append(
+        section("Why explain a prediction?", "A model can produce a label without making its reasoning easy to see. SHAP is a method for estimating how each input feature contributes to a model output, so a person can inspect the evidence."),
+        callout("Two different questions", "Global importance asks which features mattered on average across a sample. A single-flow explanation asks which features mattered for one specific row and one selected class.", "indigo"),
+        codeCard("SHAP code used in this repository", `explainer = shap.TreeExplainer(classifier)\nexplanation = explainer(transformed)\nvalues = normalize_shap_values(explanation.values, len(class_names))`),
+        list([
+          "The explain_model.py workflow draws a reproducible 500-row sample from the stratified 20% test split.",
+          "The generate_shap.py workflow samples 500 rows from the DDoS source CSV.",
+          "Both workflows transform the selected feature rows with the saved preprocessor before passing them to TreeExplainer.",
+          "The summary plot averages absolute contributions across sampled rows and class outputs.",
+        ]),
+        callout("Important: SHAP values are not probability percentages", "This TreeExplainer is initialized with the XGBoost classifier's default raw output. Contributions explain class output margins. A value is not a direct percentage-point change in attack probability.", "amber"),
+      );
+      const imageFigure = node("figure", "learning-image-figure");
+      const image = node("img", "learning-shap-image");
+      image.src = "/api/v1/shap-summary";
+      image.alt = "Saved global SHAP feature-importance bar plot";
+      const caption = node("figcaption", "", "Saved global plot from the project's SHAP analysis; it summarizes a sampled dataset, not the current upload.");
+      imageFigure.append(image, caption);
+      content.append(imageFigure);
+      return;
+    }
+
+    if (key === "flask") {
+      const metadata = await getDatasetInfo();
+      const featureCount = (metadata.used_features || []).reduce((count, group) => count + group.features.length, 0);
+      content.append(
+        section("The browser and Flask take turns", `The browser sends the selected CSV and model choice to Flask. Flask checks the file, removes label and known leakage columns, validates the ${featureCount} model features, runs the saved preprocessing/model pipeline in chunks, and returns JSON for the page to display.`),
+        node("ol", "learning-flow-list", ""),
+        codeCard("Request fields accepted by /api/v1/analyze", `POST /api/v1/analyze\nmultipart form fields:\n  file: <CSV file>\n  model_type: "xgboost" | "random_forest"`),
+        callout("Response shape (placeholders, not a real analysis result)", "The angle-bracket values below describe fields only. Actual row counts, labels, probabilities, and logs come from each successful API response.", "amber"),
+        codeCard("Response fields returned by Flask", `{\n  "row_count": "<number of uploaded rows>",\n  "counts": { "<label>": "<predicted row count>" },\n  "top_suspicious_flows": [\n    { "row_index": "<row>", "predicted_label": "<label>",\n      "confidence": "<model score>", "suspicious_score": "<score>",\n      "destination_port": "<number or null>", "flow_duration": "<number or null>" }\n  ],\n  "model_name": "<XGBoost or Random Forest>",\n  "logs": ["<messages returned after processing>"]\n}`),
+      );
+      const flow = content.querySelector(".learning-flow-list");
+      ["Browser submits CSV + model choice", "Flask validates and arranges the feature columns", "The saved pipeline predicts rows in chunks of up to 25,000", "Flask returns counts, suspicious-flow summaries, and logs as JSON", "JavaScript draws the result cards and chart"].forEach((text) => flow.append(node("li", "", text)));
+      return;
+    }
+
+    if (key === "dataset") {
+      const [stats, metadata] = await Promise.all([getDatasetStats(), getDatasetInfo()]);
+      const actualFeatures = (metadata.used_features || []).reduce((count, group) => count + group.features.length, 0);
+      content.append(section("What is in this dataset?", "CIC-IDS2017 is a collection of labeled network-flow records. The project keeps a reproducible, stratified sample for model training so each class can be represented according to its observed frequency."));
+      const statsGrid = node("div", "learning-stats-grid");
+      statsGrid.append(statPill("Original records", Number(stats.full_dataset_records).toLocaleString()));
+      statsGrid.append(statPill("Stratified sample", Number(stats.total_records).toLocaleString()));
+      statsGrid.append(statPill("Model features", String(actualFeatures)));
+      statsGrid.append(statPill("Traffic classes", Number(stats.class_count).toLocaleString()));
+      content.append(statsGrid);
+      content.append(callout("Training and test split", "The sampled rows are split with stratification: 80% for training and 20% for testing, using random_state=42. For this 500,000-row sample that is 400,000 training rows and 100,000 test rows.", "emerald"));
+      content.append(section("Class balance: every class is shown", "Bars compare class counts with the largest class. The exact record count and percentage are printed beside every class, including the very small classes."));
+      content.append(classDistributionList(stats));
+      content.append(section("First five saved sample rows", "Searches and table values are limited to the five rows and selected columns included in dataset_stats.json."));
+      const searchLabel = node("label", "learning-label", "Find text in these five rows");
+      const sampleSearch = node("input", "learning-search");
+      sampleSearch.type = "search";
+      sampleSearch.placeholder = "Search label, port, or value";
+      sampleSearch.dataset.sampleSearch = "true";
+      sampleSearch.id = "learning-sample-search";
+      searchLabel.htmlFor = sampleSearch.id;
+      const sampleWrap = node("div", "learning-sample-preview");
+      sampleWrap.append(searchLabel, sampleSearch, sampleTable(stats.first_rows || []));
+      content.append(sampleWrap);
+      content.append(section("Plain-language guide to the exact model inputs", "Descriptions are learning aids based on the feature names; check the CIC-IDS2017 documentation when you need authoritative protocol definitions."));
+      content.append(makeFeatureDictionary(metadata));
+      addFeatureMetadata(content, metadata);
+      return;
+    }
+
+    if (key === "cli") {
+      const stats = await getDatasetStats();
+      const commands = [
+        ["Generate saved dataset statistics", "python ml/src/evaluation/generate_dataset_stats.py"],
+        ["Train and evaluate the models", "python ml/src/models/train_baseline.py"],
+        ["Export saved evaluation tables", "python ml/src/evaluation/export_report_tables.py"],
+        ["Create sampled SHAP explanations", "python ml/src/evaluation/explain_model.py"],
+        ["Generate SHAP plots for a DDoS source sample", "python ml/src/evaluation/generate_shap.py"],
+      ];
+      content.append(
+        section("These commands are real project scripts", "Run them from the repository root in an environment with the project's Python dependencies and data files. The dashboard does not run these commands."),
+        list(commands.map(([name, command]) => ({ name, reason: command }))),
+        codeCard("Terminal commands · run from the repository root", commands.map(([, command]) => command).join("\n")),
+        callout("Training can take significant resources", `The training script reads the CIC-IDS2017 files and trains two models on a ${Number(stats.total_records).toLocaleString()}-row sample. SHAP commands need the saved model and matching source data.`, "amber"),
+      );
+      return;
+    }
+
+    content.append(section("Learning topic unavailable", "Choose another Learn more button to explore the system."));
+  }
+
+  async function openLesson(key) {
+    const title = lessonTitles[key];
+    if (!title || !learningDialog) return;
+    const requestId = ++lessonRequestId;
+    $("#learning-kicker").textContent = title[0];
+    $("#learning-title").textContent = title[1];
+    $("#learning-intro").textContent = "A plain-language guide, with verified project details and code.";
+    learningContent.replaceChildren(node("p", "learning-loading", "Loading verified project data…"));
+    document.body.classList.add("dialog-open");
+    $(".learning-panel").scrollTop = 0;
+    if (!learningDialog.open) learningDialog.showModal();
+    $("#learning-close").focus();
+    try {
+      const lessonBody = node("div", "learning-content-inner");
+      await renderLesson(key, lessonBody);
+      if (requestId === lessonRequestId) learningContent.replaceChildren(lessonBody);
+    } catch (error) {
+      if (requestId === lessonRequestId) {
+        learningContent.replaceChildren(callout("Could not load this explanation", error.message, "amber"));
+      }
+    }
+    if (requestId === lessonRequestId) {
+      if (window.lucide) lucide.createIcons();
+      $(".learning-panel").scrollTop = 0;
+    }
+  }
+
+  $$("[data-lesson]").forEach((button) => {
+    button.addEventListener("click", () => openLesson(button.dataset.lesson));
+  });
+  $("#learning-close")?.addEventListener("click", () => learningDialog.close());
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && learningDialog?.open) {
+      event.preventDefault();
+      learningDialog.close();
+    }
+  });
+  learningDialog?.addEventListener("click", (event) => {
+    if (event.target === learningDialog) learningDialog.close();
+  });
+  learningDialog?.addEventListener("close", () => {
+    lessonRequestId += 1;
+    document.body.classList.remove("dialog-open");
+  });
+  learningContent?.addEventListener("input", (event) => {
+    if (event.target.matches("[data-feature-search]")) {
+      const query = event.target.value.toLowerCase().trim();
+      learningContent.querySelectorAll("[data-feature-name]").forEach((feature) => {
+        feature.hidden = !feature.dataset.featureName.includes(query);
+      });
+      learningContent.querySelectorAll("[data-feature-group]").forEach((group) => {
+        group.hidden = !group.querySelector("[data-feature-name]:not([hidden])");
+      });
+    }
+    if (event.target.matches("[data-sample-search]")) {
+      const query = event.target.value.toLowerCase().trim();
+      learningContent.querySelectorAll(".learning-table tbody tr").forEach((row) => {
+        row.hidden = !row.textContent.toLowerCase().includes(query);
+      });
+    }
+  });
+  learningContent?.addEventListener("click", async (event) => {
+    const button = event.target.closest("[data-copy-code]");
+    if (!button) return;
+    const code = button.closest(".learning-code-card")?.querySelector("code")?.textContent || "";
+    try {
+      await navigator.clipboard.writeText(code);
+      button.textContent = "Copied";
+    } catch (error) {
+      button.textContent = "Copy unavailable";
+      button.title = "Your browser did not allow clipboard access.";
+    }
+  });
 
   let modelMetricCache = null;
 
@@ -128,19 +643,32 @@
 
   async function engineSummary(modelType) {
     try {
-      if (!modelMetricCache) modelMetricCache = await fetchJson("/api/v1/model-info");
+      if (!modelMetricCache) modelMetricCache = await getModelInfo();
       const desiredName = modelType === "random_forest" ? "Random Forest" : "XGBoost";
       const row = (modelMetricCache.final_metrics || []).find((item) => item.Model === desiredName);
       if (!row) throw new Error("Model metric not found");
       if (modelSelect?.value === modelType) {
         $("#selected-engine-label").textContent = `Model: ${row.Model}`;
         $("#selected-engine-accuracy").textContent = `(${formatAccuracy(row.Accuracy)} Acc)`;
-        $("#engine-summary").innerHTML = `<div class="engine-row"><span>Model</span><strong>${row.Model}</strong></div><div class="engine-row"><span>Accuracy</span><strong>${formatAccuracy(row.Accuracy)}</strong></div><div class="engine-row"><span>Macro F1</span><strong>${(Number(row["Macro F1"])*100).toFixed(2)}%</strong></div><div class="engine-row"><span>Classes</span><strong>${modelMetricCache.class_wise_metrics ? 15 : "N/A"}</strong></div>`;
+        const summary = $("#engine-summary");
+        summary.replaceChildren();
+        [
+          ["Model", row.Model],
+          ["Accuracy", formatAccuracy(row.Accuracy)],
+          ["Macro F1", `${(Number(row["Macro F1"]) * 100).toFixed(2)}%`],
+          ["Classes", modelMetricCache.class_wise_metrics ? String(modelMetricCache.class_wise_metrics.length) : "N/A"],
+        ].forEach(([label, value]) => {
+          const item = node("div", "engine-row");
+          item.append(node("span", "", label), node("strong", "", value));
+          summary.append(item);
+        });
       }
     } catch (error) {
       if (modelSelect?.value === modelType) {
         $("#selected-engine-accuracy").textContent = "Metrics unavailable";
-        $("#engine-summary").innerHTML = `<div class="engine-row"><span>Status</span><strong>${error.message}</strong></div>`;
+        const item = node("div", "engine-row");
+        item.append(node("span", "", "Status"), node("strong", "", error.message));
+        $("#engine-summary").replaceChildren(item);
       }
     }
   }
@@ -148,7 +676,8 @@
   async function loadLaboratory() {
     if (laboratoryLoaded) return;
     try {
-      const payload = await fetchJson("/api/v1/model-info");
+      const payload = await getModelInfo();
+      modelMetricCache = payload;
       const rows = payload.final_metrics || [];
       const palette = chartPalette();
       const labels = rows.map((row) => row.Model);
@@ -164,22 +693,39 @@
       const body = $("#model-metrics-body");
       body.replaceChildren();
       rows.forEach((row) => {
-        const tr = document.createElement("tr");
-        tr.innerHTML = `<td><strong>${row.Model}</strong></td><td>${(Number(row.Accuracy)*100).toFixed(2)}%</td><td>${(Number(row.Precision)*100).toFixed(2)}%</td><td>${(Number(row.Recall)*100).toFixed(2)}%</td><td><span class="metric-badge">${(Number(row["Macro F1"])*100).toFixed(2)}%</span></td>`;
+        const tr = node("tr");
+        const model = node("td");
+        model.append(node("strong", "", row.Model));
+        tr.append(model);
+        [row.Accuracy, row.Precision, row.Recall].forEach((value) => tr.append(node("td", "", `${(Number(value) * 100).toFixed(2)}%`)));
+        const macro = node("td");
+        macro.append(node("span", "metric-badge", `${(Number(row["Macro F1"]) * 100).toFixed(2)}%`));
+        tr.append(macro);
         body.append(tr);
       });
 
       const grid = $("#class-metrics-grid");
       grid.replaceChildren();
       (payload.class_wise_metrics || []).forEach((row) => {
-        const card = document.createElement("article");
-        card.className = "class-card";
-        card.innerHTML = `<div><strong>${row.Class}</strong><small>${Number(row.Support).toLocaleString()} support</small></div><div class="class-scores"><span>Precision<strong>${(Number(row.Precision)*100).toFixed(1)}%</strong></span><span>Recall<strong>${(Number(row.Recall)*100).toFixed(1)}%</strong></span><span>F1<strong>${(Number(row["F1-score"])*100).toFixed(1)}%</strong></span></div>`;
+        const card = node("article", "class-card");
+        const heading = node("div");
+        heading.append(node("strong", "", row.Class), node("small", "", `${Number(row.Support).toLocaleString()} support`));
+        const scores = node("div", "class-scores");
+        [["Precision", row.Precision], ["Recall", row.Recall], ["F1", row["F1-score"]]].forEach(([label, value]) => {
+          const score = node("span", "", label);
+          score.append(node("strong", "", `${(Number(value) * 100).toFixed(1)}%`));
+          scores.append(score);
+        });
+        card.append(heading, scores);
         grid.append(card);
       });
       laboratoryLoaded = true;
     } catch (error) {
-      $("#model-metrics-body").innerHTML = `<tr><td colspan="5">${error.message}</td></tr>`;
+      const row = node("tr");
+      const cell = node("td", "", error.message);
+      cell.colSpan = 5;
+      row.append(cell);
+      $("#model-metrics-body").replaceChildren(row);
     }
   }
 
@@ -243,10 +789,33 @@
     body.replaceChildren();
     flows.slice(0,5).forEach((flow) => {
       const attack = flow.predicted_label !== "BENIGN";
-      const tr = document.createElement("tr");
-      tr.innerHTML = `<td>${flow.destination_port ?? "N/A"}</td><td>${flow.flow_duration == null ? "N/A" : Number(flow.flow_duration).toLocaleString()}</td><td><span class="table-label ${attack ? "attack" : "benign"}">${flow.predicted_label}</span></td><td>${(Number(flow.confidence)*100).toFixed(1)}%</td>`;
+      const tr = node("tr");
+      tr.append(node("td", "", flow.destination_port ?? "N/A"));
+      tr.append(node("td", "", flow.flow_duration == null ? "N/A" : Number(flow.flow_duration).toLocaleString()));
+      const label = node("td");
+      label.append(node("span", `table-label ${attack ? "attack" : "benign"}`, flow.predicted_label));
+      tr.append(label, node("td", "", `${(Number(flow.confidence) * 100).toFixed(1)}%`));
       body.append(tr);
     });
+  }
+
+  function explainAnalysisError(message) {
+    if (/feature columns do not match|missing columns:|unexpected columns:/i.test(message)) {
+      return `The CSV columns do not match the model inputs. The file needs the trained numeric features, without extra unexpected columns. Details: ${message}`;
+    }
+    if (/must be numeric|invalid columns/i.test(message)) {
+      return `Some model feature columns contain text instead of numbers. Check the CSV values. Details: ${message}`;
+    }
+    if (/must have a \.csv extension|choose a \.csv file/i.test(message)) {
+      return "This upload must be a CSV file. Choose a file whose name ends in .csv.";
+    }
+    if (/empty|no data rows|no header/i.test(message)) {
+      return `Flask could not find usable data rows in this file. Details: ${message}`;
+    }
+    if (/exceeds the 256 MiB limit/i.test(message)) {
+      return "This CSV is larger than the 256 MiB upload limit. Use a smaller file.";
+    }
+    return message;
   }
 
   form?.addEventListener("submit", async (event) => {
@@ -263,23 +832,25 @@
     $("#analysis-results").classList.add("hidden");
     $("#error-message").classList.add("hidden");
     analyzeButton.disabled = true;
-    appendLog("Uploading file to Flask API...");
-
-    const simulated = [`Parsing CSV and identifying traffic flows...`,`Validating 77 feature columns...`,`Running ${modelName} inference engine...`,`Calculating threat probabilities...`];
-    let index = 0;
-    const timer = setInterval(() => { if (index < simulated.length) appendLog(simulated[index++]); },650);
+    $("#api-response-status").textContent = `Request sent for ${modelName}; waiting for Flask to finish and return its response.`;
+    let responseReceived = false;
+    let responseParsed = false;
 
     try {
       const response = await fetch("/api/v1/analyze", {method:"POST",body});
+      responseReceived = true;
       const payload = await response.json();
-      clearInterval(timer);
-      if (!response.ok) throw new Error(payload.error || `Request failed (${response.status})`);
+      responseParsed = true;
+      if (!response.ok) {
+        $("#api-response-status").textContent = `Flask returned an error (HTTP ${response.status}). No success logs were returned.`;
+        throw new Error(payload.error || `Request failed (${response.status})`);
+      }
       (payload.logs || []).forEach(appendLog);
-      appendLog("Analysis Complete.");
 
       const counts = payload.counts || {};
       const total = Number(payload.row_count || 0);
       const benign = Number(counts.BENIGN || 0);
+      $("#api-response-status").textContent = `Flask returned ${total.toLocaleString()} row results using ${payload.model_name || modelName}. The logs below are the API response.`;
       $("#total-flows").textContent = total.toLocaleString();
       $("#benign-flows").textContent = benign.toLocaleString();
       $("#attack-flows").textContent = (total-benign).toLocaleString();
@@ -288,9 +859,13 @@
       $("#analysis-results").classList.remove("hidden");
       $("#analysis-results").scrollIntoView({behavior:"smooth",block:"start"});
     } catch (error) {
-      clearInterval(timer);
-      appendLog(`Error: ${error.message}`);
-      $("#error-message").textContent = error.message;
+      if (!responseReceived) {
+        $("#api-response-status").textContent = "The browser did not receive an API response. Check that the Flask server is reachable, then try again.";
+      } else if (!responseParsed) {
+        $("#api-response-status").textContent = "Flask responded, but the response body was not valid JSON.";
+      }
+      const friendlyMessage = explainAnalysisError(error.message);
+      $("#error-message").textContent = friendlyMessage;
       $("#error-message").classList.remove("hidden");
     } finally {
       analyzeButton.disabled = !selectedFile;

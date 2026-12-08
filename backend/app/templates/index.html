@@ -16,8 +16,8 @@
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-100 antialiased">
   <div class="min-h-screen lg:grid lg:grid-cols-[280px_minmax(0,1fr)]">
-    <aside class="fixed inset-x-0 top-0 z-50 border-b border-slate-800/70 bg-slate-950/80 backdrop-blur-xl lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-b-0 lg:border-r">
-      <div class="flex h-20 items-center px-6">
+    <aside class="fixed inset-x-0 bottom-0 z-50 border-t border-slate-800/70 bg-slate-950/90 backdrop-blur-xl lg:sticky lg:top-0 lg:flex lg:h-screen lg:flex-col lg:border-t-0 lg:border-r">
+      <div class="hidden h-20 items-center px-6 lg:flex">
         <div class="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-500/15 text-indigo-400 ring-1 ring-indigo-400/30 shadow-[0_0_24px_rgba(99,102,241,.18)]">
           <i data-lucide="shield-check" class="h-6 w-6"></i>
         </div>
@@ -54,8 +54,8 @@
       </nav>
     </aside>
 
-    <main class="min-w-0 pt-16 lg:pt-0">
-      <header class="sticky top-16 z-40 flex h-16 items-center justify-between border-b border-slate-800/60 bg-slate-950/75 px-5 backdrop-blur-xl lg:top-0 lg:px-8">
+    <main class="min-w-0 pb-16 lg:pb-0">
+      <header class="sticky top-0 z-40 flex h-16 items-center justify-between border-b border-slate-800/60 bg-slate-950/75 px-5 backdrop-blur-xl lg:px-8">
         <div><p class="text-[10px] font-bold uppercase tracking-[0.2em] text-indigo-400">Network Security Intelligence</p><h1 id="page-title" class="mt-0.5 text-lg font-bold text-white">Platform Overview</h1></div>
         <div class="flex items-center gap-2"><div class="hidden items-center gap-2 rounded-full border border-slate-700/50 bg-slate-900/50 px-3 py-2 text-xs text-slate-400 sm:flex"><span class="h-2 w-2 rounded-full bg-emerald-400"></span>Live Session</div><button id="mobile-theme-toggle" type="button" aria-label="Switch theme" class="theme-button lg:hidden"><i data-lucide="moon" class="h-4 w-4"></i></button></div>
       </header>
@@ -75,23 +75,23 @@
           <section class="glass-card mt-6 p-5 sm:p-6">
             <div class="mb-5 flex items-center justify-between"><div><p class="eyebrow">System Architecture</p><h3 class="section-title">End-to-End Intelligence Pipeline</h3></div><span class="status-chip"><span></span>Operational</span></div>
             <div class="architecture-flow">
-              <div class="flow-node"><i data-lucide="file-spreadsheet"></i><strong>Raw CSV</strong><small>Network flows</small></div><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
-              <div class="flow-node"><i data-lucide="settings-2"></i><strong>Preprocessing</strong><small>Scale + clean</small></div><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
-              <div class="flow-node flow-node-accent"><i data-lucide="cpu"></i><strong>XGBoost Engine</strong><small>15 predictions</small></div><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
-              <div class="flow-node"><i data-lucide="brain-circuit"></i><strong>SHAP AI</strong><small>Feature impact</small></div><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
-              <div class="flow-node"><i data-lucide="monitor-check"></i><strong>SOC Dashboard</strong><small>Actionable alerts</small></div>
+              <button type="button" class="flow-node" data-lesson="raw-csv"><i data-lucide="file-spreadsheet"></i><strong>Raw CSV</strong><small>Network flows · Learn more</small></button><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
+              <button type="button" class="flow-node" data-lesson="preprocessing"><i data-lucide="settings-2"></i><strong>Preprocessing</strong><small>Scale + clean · Learn more</small></button><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
+              <button type="button" class="flow-node flow-node-accent" data-lesson="xgboost"><i data-lucide="cpu"></i><strong>XGBoost Engine</strong><small>15 predictions · Learn more</small></button><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
+              <button type="button" class="flow-node" data-lesson="shap"><i data-lucide="brain-circuit"></i><strong>SHAP AI</strong><small>Feature impact · Learn more</small></button><div class="flow-arrow"><i data-lucide="chevron-right"></i></div>
+              <button type="button" class="flow-node" data-lesson="flask"><i data-lucide="monitor-check"></i><strong>Flask + Dashboard</strong><small>Request to results · Learn more</small></button>
             </div>
           </section>
 
           <div class="mt-6 grid gap-5 lg:grid-cols-3">
-            <article class="info-card"><div class="info-icon bg-red-500/10 text-red-400"><i data-lucide="shield-alert"></i></div><p class="eyebrow">The Challenge</p><h3>The limits of traditional firewalls</h3><p>Signature-based systems rely on known patterns and may miss changing or previously unseen attack behavior.</p></article>
-            <article class="info-card"><div class="info-icon bg-indigo-500/10 text-indigo-400"><i data-lucide="database-zap"></i></div><p class="eyebrow">The Dataset</p><h3>CIC-IDS2017 at scale</h3><p>Realistic network flows from the Canadian Institute for Cybersecurity, represented through a stratified 500k training sample and 15 classes.</p></article>
-            <article class="info-card"><div class="info-icon bg-emerald-500/10 text-emerald-400"><i data-lucide="scan-eye"></i></div><p class="eyebrow">Data Integrity</p><h3>Leakage prevention</h3><p>IP addresses, flow IDs, timestamps, and duplicated header fields are excluded so the model learns traffic behavior rather than identity.</p></article>
+            <article class="info-card"><div class="info-icon bg-red-500/10 text-red-400"><i data-lucide="shield-alert"></i></div><p class="eyebrow">The Challenge</p><h3>The limits of traditional firewalls</h3><p>Signature-based systems rely on known patterns and may miss changing or previously unseen attack behavior.</p><button type="button" class="text-link" data-lesson="flask">Learn how this system helps <span aria-hidden="true">→</span></button></article>
+            <article class="info-card"><div class="info-icon bg-indigo-500/10 text-indigo-400"><i data-lucide="database-zap"></i></div><p class="eyebrow">The Dataset</p><h3>CIC-IDS2017 at scale</h3><p>Realistic network flows from the Canadian Institute for Cybersecurity, represented through a stratified 500k training sample and 15 classes.</p><button type="button" class="text-link" data-lesson="raw-csv">Explore the real data <span aria-hidden="true">→</span></button></article>
+            <article class="info-card"><div class="info-icon bg-emerald-500/10 text-emerald-400"><i data-lucide="scan-eye"></i></div><p class="eyebrow">Data Integrity</p><h3>Leakage prevention</h3><p>IP addresses, flow IDs, timestamps, and duplicated header fields are excluded so the model learns traffic behavior rather than identity.</p><button type="button" class="text-link" data-lesson="preprocessing">Why remove these columns? <span aria-hidden="true">→</span></button></article>
           </div>
         </section>
 
         <section id="dataset-view" class="view">
-          <div class="page-heading"><div><p class="eyebrow">Data Intelligence</p><h2>Dataset Explorer</h2></div><span id="dataset-updated" class="status-chip">Loading data</span></div>
+          <div class="page-heading"><div><p class="eyebrow">Data Intelligence</p><h2>Dataset Explorer</h2></div><div class="flex flex-wrap items-center gap-2"><button type="button" class="secondary-cta" data-lesson="dataset">Learn about this dataset &amp; its features</button><button type="button" class="secondary-cta" data-lesson="cli">View data workflow / CLI</button><span id="dataset-updated" class="status-chip">Loading data</span></div></div>
           <div class="mt-6 grid gap-5 md:grid-cols-3">
             <article class="stat-card"><i data-lucide="rows-3" class="stat-icon text-indigo-400"></i><p>Records</p><strong id="dataset-records">500,000</strong><small>Stratified training sample</small></article>
             <article class="stat-card"><i data-lucide="columns-3" class="stat-icon text-cyan-400"></i><p>Features</p><strong id="dataset-features">77</strong><small>Active model inputs</small></article>
@@ -99,7 +99,7 @@
           </div>
           <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(300px,.75fr)_minmax(0,1.25fr)]">
             <article class="glass-card p-5"><div class="card-heading"><div><p class="eyebrow">Class Balance</p><h3>Traffic Distribution</h3></div></div><div class="mt-5 h-[330px]"><canvas id="distribution-chart"></canvas></div></article>
-            <article class="glass-card overflow-hidden"><div class="card-heading px-5 pt-5"><div><p class="eyebrow">Raw Samples</p><h3>First Five Flows</h3></div></div><div class="mt-4 overflow-x-auto"><table class="premium-table"><thead><tr><th>Destination Port</th><th>Flow Duration</th><th>Packet Length Mean</th><th>Flow Bytes/s</th><th>Label</th></tr></thead><tbody id="preview-body"></tbody></table></div></article>
+            <article class="glass-card overflow-hidden"><div class="card-heading flex-wrap gap-3 px-5 pt-5"><div><p class="eyebrow">Raw Samples</p><h3>First Five Flows</h3><p class="mt-2 text-xs leading-5 text-slate-400">A small preview of columns stored in the dataset statistics; each row describes one measured network flow.</p></div><label class="sr-only" for="sample-search">Search the five sample rows</label><input id="sample-search" class="learning-search" type="search" placeholder="Search these 5 rows"></div><div class="mt-4 overflow-x-auto"><table class="premium-table"><thead><tr><th>Destination Port</th><th>Flow Duration</th><th>Fwd Packet Length Mean</th><th>Flow Bytes/s</th><th>Label</th></tr></thead><tbody id="preview-body"></tbody></table></div></article>
           </div>
         </section>
 
@@ -113,7 +113,16 @@
                 <button id="drop-zone" type="button" class="upload-zone"><span class="upload-icon"><i data-lucide="cloud-upload" class="h-7 w-7"></i></span><strong id="file-name">Drop a CIC-IDS2017 CSV here</strong><span>or select a file from your computer</span></button>
                 <button id="analyze-button" type="submit" disabled class="primary-cta mt-5 w-full sm:w-auto"><i data-lucide="scan-search" class="h-4 w-4"></i>Run Inference</button>
               </form>
-              <section id="log-terminal" class="mt-5 hidden"><div class="terminal-head"><span><i></i>Live System Logs</span><small>SOC-ENGINE</small></div><div id="log-output" class="terminal-output"><div id="log-lines"></div><span class="terminal-cursor"></span></div></section>
+              <section id="log-terminal" class="mt-5 hidden" aria-live="polite">
+                <div class="walkthrough-panel">
+                  <div class="flex items-center justify-between gap-3"><strong>Request walkthrough</strong><span class="walkthrough-badge">Educational · not live progress</span></div>
+                  <p class="mt-2">Your browser sends one CSV request. Flask checks the columns, processes rows in chunks, and returns a response when finished. The API does not stream internal progress events.</p>
+                  <ol><li>Browser sends the selected CSV and model choice.</li><li>Flask validates the feature columns and runs the saved model pipeline.</li><li>Flask returns real prediction counts, top suspicious flows, and response logs.</li></ol>
+                </div>
+                <div class="terminal-head"><span><i></i>API response logs</span><small>Returned by Flask</small></div>
+                <p id="api-response-status" class="api-response-status" role="status">No analysis request has been sent yet.</p>
+                <div id="log-output" class="terminal-output"><div id="log-lines"></div></div>
+              </section>
               <div id="error-message" class="error-message hidden"></div>
             </article>
             <aside class="glass-card p-5 sm:p-6"><p class="eyebrow">Selected Engine</p><h3 class="section-title">Model Configuration</h3><div id="engine-summary" class="mt-5 space-y-3"></div></aside>
@@ -123,18 +132,26 @@
 
         <section id="laboratory-view" class="view">
           <div class="page-heading"><div><p class="eyebrow">Research Workbench</p><h2>Model Laboratory</h2></div><span class="status-chip"><span></span>Artifacts loaded</span></div>
-          <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]"><article class="glass-card p-5"><div class="card-heading"><div><p class="eyebrow">Head-to-Head</p><h3>Accuracy & Macro F1</h3></div></div><div class="mt-5 h-[360px]"><canvas id="model-chart"></canvas></div></article><article class="glass-card overflow-hidden"><div class="card-heading px-5 pt-5"><div><p class="eyebrow">Evaluation Report</p><h3>Final Metrics</h3></div></div><div class="mt-4 overflow-x-auto"><table class="premium-table"><thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>Macro F1</th></tr></thead><tbody id="model-metrics-body"></tbody></table></div></article></div>
+          <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,.85fr)_minmax(0,1.15fr)]"><article class="glass-card p-5"><div class="card-heading"><div><p class="eyebrow">Head-to-Head</p><h3>Accuracy & Macro F1</h3></div></div><div class="mt-5 h-[360px]"><canvas id="model-chart"></canvas></div></article><article class="glass-card overflow-hidden"><div class="card-heading px-5 pt-5"><div><p class="eyebrow">Evaluation Report</p><h3>Final Metrics</h3></div><button type="button" class="text-link" data-lesson="metrics">What do these scores mean? <span aria-hidden="true">→</span></button></div><div class="mt-4 overflow-x-auto"><table class="premium-table"><thead><tr><th>Model</th><th>Accuracy</th><th>Precision</th><th>Recall</th><th>Macro F1</th></tr></thead><tbody id="model-metrics-body"></tbody></table></div></article></div>
+          <div class="mt-5 grid gap-4 md:grid-cols-2"><article class="glass-card flex flex-col gap-3 p-5"><div><p class="eyebrow">Model 1</p><h3 class="section-title">Random Forest</h3><p class="mt-2 text-sm leading-6 text-slate-400">Many decision trees vote together. Explore the exact settings used in this project.</p></div><button type="button" class="secondary-cta self-start" data-lesson="random-forest">How does Random Forest work?</button></article><article class="glass-card flex flex-col gap-3 p-5"><div><p class="eyebrow">Model 2 · Selected best by Macro F1</p><h3 class="section-title">XGBoost</h3><p class="mt-2 text-sm leading-6 text-slate-400">A sequence of small decision trees learns from earlier errors.</p></div><button type="button" class="secondary-cta self-start" data-lesson="xgboost-model">How does XGBoost work?</button></article></div>
           <article class="glass-card mt-6 p-5"><div class="card-heading"><div><p class="eyebrow">Class-Level Evidence</p><h3>XGBoost Class Performance</h3></div></div><div id="class-metrics-grid" class="mt-5 grid gap-3 md:grid-cols-2 xl:grid-cols-3"></div></article>
         </section>
 
         <section id="explainability-view" class="view">
           <div class="page-heading"><div><p class="eyebrow">Explainable AI</p><h2>SHAP Explainability</h2></div><span class="status-chip"><span></span>Global analysis</span></div>
-          <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,.75fr)]"><article class="glass-card p-5"><div class="card-heading"><div><p class="eyebrow">Global Importance</p><h3>SHAP Summary Plot</h3></div></div><div class="mt-5 flex min-h-[420px] items-center justify-center overflow-hidden rounded-2xl bg-slate-950/40 p-3"><img id="shap-image" src="/api/v1/shap-summary" alt="SHAP feature importance summary" class="max-h-[520px] max-w-full rounded-xl object-contain"></div></article><article class="glass-card p-5"><p class="eyebrow">Interpretation</p><h3 class="section-title">How SHAP helps analysts</h3><div class="mt-5 space-y-4 text-sm leading-7 text-slate-400"><p>SHAP measures how much each traffic feature moves a model prediction away from or toward an attack class.</p><div class="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-4"><strong class="text-indigo-300">Positive impact</strong><p class="mt-1">Features increasing the probability of an attack.</p></div><div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4"><strong class="text-emerald-300">Negative impact</strong><p class="mt-1">Features supporting a benign classification.</p></div></div></article></div>
+          <div class="mt-6 grid gap-6 xl:grid-cols-[minmax(0,1.25fr)_minmax(320px,.75fr)]"><article class="glass-card p-5"><div class="card-heading"><div><p class="eyebrow">Global Importance</p><h3>SHAP Summary Plot</h3></div><button type="button" class="text-link" data-lesson="shap">How do explanations work? <span aria-hidden="true">→</span></button></div><p class="mt-3 text-xs leading-5 text-slate-400">This saved summary shows global feature importance for the generated sample, not the reason for one live upload prediction.</p><div class="mt-5 flex min-h-[420px] items-center justify-center overflow-hidden rounded-2xl bg-slate-950/40 p-3"><img id="shap-image" src="/api/v1/shap-summary" alt="Saved SHAP global feature-importance bar plot for the project's sampled CIC-IDS2017 flows" class="max-h-[520px] max-w-full rounded-xl object-contain"></div><p class="mt-3 text-xs leading-5 text-slate-400">In a global bar plot, longer bars mean larger average absolute SHAP contributions across the sampled rows and class outputs. SHAP contribution units here are raw class-output (margin) units, not probability percentages.</p></article><article class="glass-card p-5"><p class="eyebrow">Interpretation</p><h3 class="section-title">How SHAP helps analysts</h3><div class="mt-5 space-y-4 text-sm leading-7 text-slate-400"><p>SHAP measures how much each traffic feature contributes to a model output for one or more flows.</p><div class="rounded-xl border border-indigo-500/20 bg-indigo-500/5 p-4"><strong class="text-indigo-300">Global importance</strong><p class="mt-1">Which features mattered most on average in a chosen sample.</p></div><div class="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4"><strong class="text-emerald-300">One-flow explanation</strong><p class="mt-1">Which inputs pushed one class score up or down for that particular flow. This dashboard does not calculate SHAP for each uploaded flow.</p></div><button type="button" class="secondary-cta" data-lesson="shap">Learn how to read SHAP</button></div></article></div>
         </section>
       </div>
     </main>
   </div>
 
+  <dialog id="learning-dialog" class="learning-dialog" aria-labelledby="learning-title" aria-describedby="learning-intro">
+    <article class="learning-panel">
+      <header class="learning-header"><div><p id="learning-kicker" class="eyebrow">Learning center</p><h2 id="learning-title" class="learning-title"></h2></div><button id="learning-close" type="button" class="theme-button" aria-label="Close learning dialog"><i data-lucide="x" class="h-5 w-5"></i></button></header>
+      <p id="learning-intro" class="learning-intro"></p>
+      <div id="learning-content" class="learning-content"></div>
+    </article>
+  </dialog>
   <script src="{{ url_for('static', filename='app.js') }}"></script>
 </body>
 </html>
